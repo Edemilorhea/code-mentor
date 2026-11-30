@@ -582,8 +582,7 @@ function peekFile(fid) {
   PEEK.dataset.file = fid; PEEK.hidden = false;
   var nm = PEEK.querySelector('.nm'); nm.textContent = f.path; nm.title = f.path;
   var b = fileBlock(f, allNotesOf(f));
-  // the window is too narrow for side-by-side; the floating toolbar and the page-wide buttons leave this block alone
-  b._ov = 'inline'; b.querySelector('.tg').textContent = '顯示：單欄';
+  // starts in the page's mode; side by side widens the window (.dg-peek.sbs, set in fillBlock). The page-wide buttons leave this block alone.
   BLOCKS.splice(BLOCKS.indexOf(b), 1);
   var pc = PEEK.querySelector('.pc'); pc.innerHTML = ''; pc.appendChild(b); pc.scrollTop = 0;
   fillBlock(b, true);

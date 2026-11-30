@@ -295,6 +295,7 @@ function fillBlock(b, force) {
   bd.innerHTML = '<table class="df ' + mode + '">' + cg + body + '</table>' + (mode === 'sbs' ? '<div class="sph" title="拖曳調整左右欄寬，雙擊還原"></div>' : '')
     + '<div class="sxb ' + mode + '"><div class="sxl"><i></i></div>' + (mode === 'sbs' ? '<div class="sxr"><i></i></div>' : '') + '</div>';
   b.dataset.done = '1'; b.dataset.rmode = key; b.classList.toggle('wrapall', wrapOf(b));
+  var pk = b.closest('.dg-peek'); if (pk) pk.classList.toggle('sbs', mode === 'sbs'); // the side window widens for side by side
   b.style.removeProperty('--sxl'); b.style.removeProperty('--sxr');
   sxWatch(b, bd.firstChild);
   var tg = b.querySelector('.tg');
@@ -561,7 +562,6 @@ document.addEventListener('change', function (e) { if (e.target && e.target.id =
     var inPeek = !!cur.closest('.dg-peek');
     lab('peek', inPeek ? '關閉側窗' : '開側窗', inPeek ? '✕' : '⧉');
     q('[data-tb=peek]').classList.toggle('on', inPeek);
-    q('[data-tb=mode]').disabled = inPeek; // the side window is too narrow for side-by-side
     lab('mode', modeOf(cur) === 'sbs' ? '改單欄' : '改並排', modeOf(cur) === 'sbs' ? '▤' : '◫');
     lab('full', fullOf(cur) ? '只看重點' : '看完整', fullOf(cur) ? '◎' : '▣');
     lab('wrap', wrapOf(cur) ? '不換行' : '自動換行', wrapOf(cur) ? '→' : '↩');
