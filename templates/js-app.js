@@ -81,7 +81,7 @@ document.addEventListener('click', function (e) {
   var t = e.target.closest && e.target.closest('[data-sz]'); if (!t) return;
   var d = +t.dataset.d;
   if (t.dataset.sz === 'ui') setUi(d ? UI + d * 0.05 : 1); else setCodeFs(d ? CODEFS + d : 14);
-  document.getElementById('dpnl').innerHTML = panelHtml();
+  t.parentNode.querySelector('.v').textContent = t.dataset.sz === 'ui' ? Math.round(UI * 100) + '%' : CODEFS + 'px';
 });
 // the 預設收合 list stays open across panel re-renders while the page is open
 var FR_OPEN = false;
@@ -99,8 +99,7 @@ function panelHtml() {
     + sz('code', '所有程式碼', CODEFS + 'px', '一次調整所有 diff 的字級；工具列的 A− A+ 只調整單一檔案')
     + '<div class="ph">版面</div>'
     + sw('set-tb', VIEW.tb === 'compact', '精簡工具列', '底部浮動工具列只顯示符號，滑鼠停留看說明')
-    + sw('set-textw', TEXTW === 'fill', '文字填滿寬度', '關閉時內容置中，最寬 1240px')
-    + '<div class="pb"><button type="button" data-all="close">全部收合</button><button type="button" data-all="open">全部展開</button></div>';
+    + sw('set-textw', TEXTW === 'fill', '文字填滿寬度', '關閉時內容置中，最寬 1240px');
 }
 function syncSeg() { var p = document.getElementById('dpnl'); if (p && !p.hidden) p.innerHTML = panelHtml(); }
 function setPanel(open) {

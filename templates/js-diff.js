@@ -183,16 +183,20 @@ function fmtRow(r) { return r.fmt && !r.inL && !r.inR && !hasNote(r); }
 // b: block (for unfolded state); focus: fold rows outside annotated ranges;
 // hideFmt: remove format-only rows, and the whole hunk (header included) when nothing else is left to read
 function hunkHtml(f, hk, ns, mode, lang, b, focus, hideFmt) {
-  var scope = b._scope, index = f.hunks.indexOf(hk) + 1, count = counts(hk);
+  var scope = b._scope, shownHunks = scope && !fullOf(b) ? f.hunks.filter(function (x) { return scope.indexOf(x.id) >= 0; }) : f.hunks;
+  var index = shownHunks.indexOf(hk) + 1, total = shownHunks.length, count = counts(hk);
   var oldRange = 'L' + hk.oldStart + (count.o ? '–L' + (hk.oldStart + count.o - 1) : '（0 行）');
   var newRange = 'L' + hk.newStart + (count.n ? '–L' + (hk.newStart + count.n - 1) : '（0 行）');
-  var label = '<span class="hi">區塊 ' + index + '/' + f.hunks.length + ' · 舊 ' + oldRange + ' · 新 ' + newRange + '</span>';
+  var label = '<span class="hi">區塊 ' + index + '/' + total + ' · 舊 ' + oldRange + ' · 新 ' + newRange + '</span>';
   if (scope && scope.indexOf(hk.id) < 0) label += '<span class="outside">本站範圍外</span>';
-  var rows = pairRows(hk, ns, mode), o = ['<tr class="h"><td colspan="4">' + label + '<span class="hh">' + h(hk.header) + '</span></td></tr>'];
+  var rows = pairRows(hk, ns, mode);
   if (hideFmt) {
     rows = rows.filter(function (r) { return !fmtRow(r); });
     if (!rows.some(function (r) { return r.l !== r.r || hasNote(r); })) return '';
   }
+  var closed = !!b._hunkClosed[hk.id];
+  var o = ['<tr class="h"><td colspan="4"><button type="button" class="hunk-toggle" data-hunk-toggle="' + h(hk.id) + '" aria-expanded="' + (!closed) + '" title="收合／展開區塊（快捷鍵 x）" aria-label="區塊 ' + index + '/' + total + '：收合或展開（快捷鍵 x）"><span class="hunk-caret" aria-hidden="true">' + (closed ? '▸' : '▾') + '</span>' + label + '<span class="hh">' + h(hk.header) + '</span></button></td></tr>'];
+  if (closed) return o.join('');
   var cr = focus && rows.some(hasNote) ? coreRanges(ns) : null, keep = null, i = 0;
   if (focus && !cr) {
     keep = {};
@@ -311,6 +315,9 @@ function fillBlock(b, force) {
     + '<table class="df ' + mode + '">' + cg + body + '</table>' + (mode === 'sbs' ? '<div class="sph" title="拖曳調整左右欄寬，雙擊還原"></div>' : '')
     + '<div class="sxb ' + mode + '"><div class="sxl"><i></i></div>' + (mode === 'sbs' ? '<div class="sxr"><i></i></div>' : '') + '</div>';
   b.dataset.done = '1'; b.dataset.rmode = key; b.classList.toggle('wrapall', wrapOf(b));
+  var selected = bd.querySelectorAll('button[data-hunk-toggle]'), found = false;
+  for (var si = 0; si < selected.length; si++) if (selected[si].dataset.hunkToggle === b._selectedHunk) { selected[si].closest('tr').classList.add('selected'); found = true; break; }
+  if (!found) b._selectedHunk = null;
   var pk = b.closest('.dg-peek'); if (pk) pk.classList.toggle('sbs', mode === 'sbs'); // the side window widens for side by side
   b.style.removeProperty('--sxl'); b.style.removeProperty('--sxr');
   sxWatch(b, bd.querySelector('table.df'));
@@ -371,7 +378,7 @@ function setUi(v) { UI = Math.round(Math.min(1.4, Math.max(0.9, v)) * 100) / 100
 function mkBlock(ref, notes, opts) {
   var r = resolve(ref); if (!r) return null;
   var f = r.file, g = (D.guideFiles || {})[f.path] || (G.files || {})[f.path] || {}, d = document.createElement('div');
-  d.className = 'blk'; d.dataset.file = f.id; d.dataset.hunk = r.hunk ? r.hunk.id : ''; d._scope = opts && opts.hunks || (r.hunk ? [r.hunk.id] : null); d._notes = notes || []; d._gaps = {}; d._ov = null; d._fv = null; d._unfold = {};
+  d.className = 'blk'; d.dataset.file = f.id; d.dataset.hunk = r.hunk ? r.hunk.id : ''; d._scope = opts && opts.hunks || (r.hunk ? [r.hunk.id] : null); d._notes = notes || []; d._gaps = {}; d._ov = null; d._fv = null; d._unfold = {}; d._hunkClosed = {}; d._selectedHunk = null;
   var open = (opts && opts.forceOpen) || !(f.generated || FOLD_ROLES[roleOf(f)]);
   d.dataset.open = open ? '1' : '0';
   var tags = (f.generated && roleOf(f) !== '產生檔' ? '<span class="flag">產生檔</span>' : '') + (f.large ? '<span class="flag">大修改</span>' : '') + (f._fmt && f._fmt === f.additions + f.deletions ? '<span class="flag">僅格式化</span>' : '');
@@ -428,8 +435,15 @@ function mkBlock(ref, notes, opts) {
     if (sc.scrollLeft !== x0) e.preventDefault();
   }, { passive: false });
   bd.addEventListener('click', function (e) {
-    var bt = e.target.closest && e.target.closest('button[data-gap],button[data-fold],button[data-refold]'); if (!bt) return;
-    if (bt.dataset.fold) { d._unfold[bt.dataset.fold] = 1; fillBlock(d, true); }
+    var bt = e.target.closest && e.target.closest('button[data-hunk-toggle],button[data-gap],button[data-fold],button[data-refold]'); if (!bt) return;
+    if (bt.dataset.hunkToggle) {
+      var id = bt.dataset.hunkToggle;
+      d._selectedHunk = id; // x (toolbar shortcuts) acts on the last hunk the reader toggled
+      if (d._hunkClosed[id]) delete d._hunkClosed[id]; else d._hunkClosed[id] = 1;
+      d.keepTop(function () { fillBlock(d, true); });
+      var buttons = bd.querySelectorAll('button[data-hunk-toggle]');
+      for (var i = 0; i < buttons.length; i++) if (buttons[i].dataset.hunkToggle === id) { buttons[i].focus(); break; }
+    } else if (bt.dataset.fold) { d._unfold[bt.dataset.fold] = 1; fillBlock(d, true); }
     else if (bt.dataset.refold) { delete d._unfold[bt.dataset.refold]; fillBlock(d, true); }
     else gapClick(d, bt);
   });
@@ -507,12 +521,20 @@ document.addEventListener('change', function (e) { if (e.target && e.target.id =
 // ---- floating toolbar: controls the block nearest the viewport's vertical center; while the side window is open, its block ----
 (function () {
   var tb = document.getElementById('dtb'); if (!tb) return;
-  var cur = null, raf = 0;
+  // pinned: the card chosen with n / Shift+n (or clicked); it stays current while any of it is on screen,
+  // so several folded cards in view do not make the next jump guess from the viewport center
+  var cur = null, raf = 0, pinned = null;
   function q(s) { return tb.querySelector(s); }
   function midY() { return window.innerHeight / 2; }
   function peekBlk() { return document.querySelector('.dg-peek:not([hidden]) .blk'); }
+  function onScreen(b) {
+    if (!b || !b.isConnected || !b.offsetParent) return false;
+    var r = b.getBoundingClientRect(); return r.bottom > 0 && r.top < window.innerHeight;
+  }
   function pick() {
     var pb = peekBlk(); if (pb) return pb;
+    if (onScreen(pinned)) return pinned;
+    pinned = null;
     var y = midY(), best = null, bd = Infinity;
     BLOCKS.forEach(function (b) {
       if (!b.isConnected || !b.offsetParent) return;
@@ -572,7 +594,7 @@ document.addEventListener('change', function (e) { if (e.target && e.target.id =
     tb.classList.toggle('compact', C);
     // the whole file name, plus the folders that tell same-named files apart (FLABEL, js-app.js)
     var fl = typeof FLABEL !== 'undefined' && FLABEL[f.id];
-    q('.nm').textContent = fl ? (fl.dir ? fl.dir + '/' : '') + fl.name : f.path; q('.nm').title = f.path;
+    q('.nm').textContent = fl ? (fl.dir ? fl.dir + '/' : '') + fl.name : f.path; q('.nm').title = f.path + '\n快捷鍵：n 下一個檔案、Shift+n 上一個檔案、x 收合／展開區塊';
     // full text, or a symbol in compact mode; the tooltip always carries the full meaning
     var lab = function (a, full, short) { var el = q('[data-tb=' + a + ']'); if (el.dataset.tip == null) el.dataset.tip = el.title || ''; el.textContent = C ? short : full; el.title = (el.dataset.tip || full) + keyTip(a); };
     lab('open', open ? '收合檔案' : '展開檔案', open ? '▾' : '▸');
@@ -628,10 +650,43 @@ document.addEventListener('change', function (e) { if (e.target && e.target.id =
     // the side window's block is not in BLOCKS
     BLOCKS.concat(peekBlk() || []).forEach(function (b) { if (b.dataset.file === id) { if (v === CODEFS) b.style.removeProperty('--fs-code'); else b.style.setProperty('--fs-code', v + 'px'); } });
   }
+  // n / Shift+n: the next or previous file card of the current tab, in page order; no wrap at either end.
+  // The card's header lands just below the sticky tab bar and takes keyboard focus.
+  function jump(dir) {
+    if (peekBlk()) return; // the side window shows one file: there is no next card there
+    var list = BLOCKS.filter(function (b) { return b.isConnected && b.offsetParent && !b.closest('.dg-peek'); });
+    if (!list.length) return;
+    list.sort(function (a, b) { return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1; });
+    var bar = document.querySelector('.tabbar'), top = (bar ? bar.getBoundingClientRect().bottom : 0) + 8;
+    var i = list.indexOf(pinned || cur), next;
+    if (i < 0) { // nothing chosen yet: the first card below / last card above the reading line
+      for (var k = 0; k < list.length; k++) { var t = list[k].getBoundingClientRect().top; if (dir > 0 ? t > top + 1 : t < top - 1) { next = list[k]; if (dir > 0) break; } }
+    } else next = list[i + dir];
+    if (!next) return;
+    window.scrollBy(0, next.getBoundingClientRect().top - top);
+    pinned = next;
+    var fh = next.querySelector('.fh'); if (fh) { fh.setAttribute('tabindex', '-1'); fh.focus({ preventScroll: true }); }
+    update();
+  }
+  // x: fold or unfold one hunk of the current card: the one last toggled, else the hunk header nearest above the reading line
+  function toggleHunk() {
+    if (!cur || cur.dataset.open !== '1') return;
+    var bs = cur.querySelectorAll('button[data-hunk-toggle]'); if (!bs.length) return;
+    var btn = null, y = midY();
+    for (var i = 0; i < bs.length; i++) if (bs[i].dataset.hunkToggle === cur._selectedHunk) btn = bs[i];
+    if (!btn) { btn = bs[0]; for (var j = 0; j < bs.length; j++) if (bs[j].getBoundingClientRect().top <= y) btn = bs[j]; }
+    var id = btn.dataset.hunkToggle, b0 = cur;
+    if (!b0.closest('.dg-peek')) pinned = b0;
+    btn.click();
+    var nb = b0.querySelectorAll('button[data-hunk-toggle]');
+    for (var m = 0; m < nb.length; m++) if (nb[m].dataset.hunkToggle === id) { nb[m].scrollIntoView({ block: 'nearest' }); break; }
+    update();
+  }
   function later() { if (!raf) raf = requestAnimationFrame(update); }
   tb.addEventListener('click', function (e) {
     var t = e.target.closest('[data-tb]'); if (!t || !cur) return;
     var a = t.dataset.tb;
+    if (!cur.closest('.dg-peek')) pinned = cur; // folding the card must not hand "current" to a neighbour
     if (a === 'hide') return setOff(true);
     if (a === 'open') cur.toggle();
     else if (a === 'peek') { if (cur.closest('.dg-peek')) closePeek(); else peekFile(cur.dataset.file); }
@@ -660,8 +715,11 @@ document.addEventListener('change', function (e) { if (e.target && e.target.id =
     var t = e.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     if (e.key === 't') { e.preventDefault(); setOff(!OFF); return; }
+    if (e.key === 'n' || e.key === 'N') { e.preventDefault(); jump(e.key === 'n' ? 1 : -1); return; }
+    if (e.key === 'x') { e.preventDefault(); toggleHunk(); return; }
     var sc = SCROLL[e.key];
     if (sc) {
+      pinned = null; // reading by scrolling again: the current card follows the viewport center
       var box = cur && cur.closest('.dg-peek .pc'), vh = box ? box.clientHeight : window.innerHeight;
       var dy = Math.abs(sc) === 1 ? sc * 80 : (sc > 0 ? 1 : -1) * Math.round(vh * 0.9);
       e.preventDefault();
@@ -679,6 +737,11 @@ document.addEventListener('change', function (e) { if (e.target && e.target.id =
   document.addEventListener('keydown', function () { setTimeout(later, 0); }); // Esc closes the side window
   window.addEventListener('resize', later);
   window.addEventListener('hashchange', function () { setTimeout(later, 50); });
-  document.addEventListener('click', function () { setTimeout(later, 0); });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.blk'); if (b && !b.closest('.dg-peek')) pinned = b;
+    setTimeout(later, 0);
+  });
+  window.addEventListener('wheel', function () { pinned = null; }, { passive: true });
+  window.addEventListener('touchmove', function () { pinned = null; }, { passive: true });
   setTimeout(later, 100);
 })();
