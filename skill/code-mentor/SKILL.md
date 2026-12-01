@@ -1,6 +1,6 @@
 ---
 name: code-mentor
-description: 把本機 git 分支／修改／MR 的 diff 做成情境導向的 code 導讀報告檔（離線 HTML 加 Markdown，像 GitLab diff 一樣逐段講解，整個 diff 的每個檔案都講到）。有三個深度：概覽、導讀（預設）、教學。當使用者說「導讀這個分支」「導讀這次修改」「導讀這個 MR」「概覽這個分支」「產生 code 導讀 HTML／Markdown」「像 GitLab diff 一樣講解」「看懂 migration／產生檔的修改」，或用 `/code-mentor`（含 `--help`）時使用。不用於：只想在對話裡知道改了什麼、不要報告檔（用 change-understanding-review）；想被一站一站帶著讀（用 implementation-understanding-tutor）。
+description: 把本機 git 分支／修改／MR 的 diff 做成情境導向的 code 導讀報告檔（離線 HTML 加 Markdown，像 GitLab diff 一樣逐段講解，整個 diff 的每個檔案都講到）。有三個深度：概覽、導讀（預設）、教學。當使用者說「導讀這個分支」「導讀這次修改」「導讀這個 MR」「概覽這個分支」「產生 code 導讀 HTML／Markdown」「像 GitLab diff 一樣講解」「看懂 migration／產生檔的修改」，或想完整看一個模組在做什麼、怎麼做（「導讀 xxx 模組」「完整看一次 xxx」「把 MR !12 和 !15 合起來看整個功能」），或用 `/code-mentor`（含 `--help`）時使用。不用於：只想在對話裡知道改了什麼、不要報告檔（用 change-understanding-review）；想被一站一站帶著讀（用 implementation-understanding-tutor）。
 allowed-tools: Bash(code-mentor *)
 ---
 
@@ -22,10 +22,12 @@ allowed-tools: Bash(code-mentor *)
 | 什麼時候 | 讀哪一份 | 內容 |
 |---|---|---|
 | 流程第 2 步（每次） | `references/plan.md` | 站的結構、覆蓋、預設讀者、callout、句子規則；`guide.json` 的骨架欄位 |
+| 模組模式（`collect` 用了 `--module`／`--module-mr`）：流程第 2 步，和 `plan.md` 一起 | `references/module.md` | 模組的站順序、欄位改寫法、長檔案的區塊 |
 | `collect` 的表格有 migration 或產生檔（旗標 gen） | `references/migration.md` | 產生檔的 `explain`、`mapping` |
 | 內容大腦選到路徑 A 或 B | `references/brain.md` | 怎麼用 tutor／review skill |
 | 流程第 4 步，寫第一站之前（`概覽` 不讀） | `references/station.md` | 行註解、`chain`、core 與 detail、驗讀 |
 | 流程第 4.5 步；或要畫圖、寫 `mechanisms` | `references/spine.md` | 主線 `spines`、簡圖、`diagramFile`、`mechanisms` |
+| 流程第 4.6 步：所有站寫完之後、`check` 之前（`概覽` 不讀） | `references/tables.md` | 資料表 `tables`、`noTables` |
 | 流程第 5 步（只有 `教學`） | `references/logic.md` | 邏輯導讀 `logic` |
 | `guide.json` 已存在；或使用者說加深、看不懂 | `references/update.md` | 更新／重做模式、加深、只改一站 |
 | 使用者要即時預覽 | `references/serve.md` | `serve` 的啟動與停止 |
@@ -63,7 +65,7 @@ code-mentor 只負責 diff 的收集、渲染與覆蓋檢查。講解內容由�
 
 ## 深度等級：決定寫多少
 
-有三個等級：`概覽`、`導讀`、`教學`。後一級包含前一級。報告右上角會顯示等級。開始前決定**一個**等級，寫進 `guide.json` 的 `depth`，並在第一則回覆和內容大腦路徑一起告訴使用者（例如「深度：導讀。要更深就說『加深成教學』」）。`guide.json` 已存在時，同一則回覆再加一行模式（`references/update.md`），例如「模式：更新（3 個檔案有變）。要整份重想就說『重做導讀』」。偵測到 `change-understanding-review` 時，同一則回覆再加一句：「只想在對話裡看改了什麼、不要報告檔，就說『這次改了什麼』」。
+有三個等級：`概覽`、`導讀`、`教學`。後一級包含前一級。報告右上角會顯示等級。開始前決定**一個**等級，寫進 `guide.json` 的 `depth`，並在第一則回覆和內容大腦路徑一起告訴使用者。範圍和深度合寫成「範圍:深度」（半形冒號），例如「Diff:導讀。要看整個模組說『改成模組』，要更深說『加深成教學』」。範圍見「先選範圍：Diff 或模組」。`guide.json` 已存在時，同一則回覆再加一行模式（`references/update.md`），例如「模式：更新（3 個檔案有變）。要整份重想就說『重做導讀』」。偵測到 `change-understanding-review` 時，同一則回覆再加一句：「只想在對話裡看改了什麼、不要報告檔，就說『這次改了什麼』」。
 
 ### 怎麼決定
 
@@ -97,7 +99,7 @@ code-mentor 只負責 diff 的收集、渲染與覆蓋檢查。講解內容由�
 
 ## 準備
 
-- 在 OpenCode 裡且有 `code_mentor` 工具（`collect`、`show`、`check`、`build`）時，**一律用工具**，不要用 shell 跑 CLI。以下說的 `code-mentor collect` 等指令，在工具模式下對應同名工具，參數名稱相同（`--no-worktree` → `noWorktree`、`--include-ignored` → `includeIgnored`、`--keep-cr` → `keepCr`）。
+- 在 OpenCode 裡且有 `code_mentor` 工具（`collect`、`show`、`check`、`build`）時，**一律用工具**，不要用 shell 跑 CLI。以下說的 `code-mentor collect` 等指令，在工具模式下對應同名工具，參數名稱相同（`--no-worktree` → `noWorktree`、`--include-ignored` → `includeIgnored`、`--keep-cr` → `keepCr`、`--module` → `module`、`--at` → `at`、`--module-mr` → `moduleMr`）。
 - 沒有工具時，先試 `code-mentor help`。找不到指令時用 `npx -y @edemilorhea/code-mentor <子指令>`，或 `npm i -g @edemilorhea/code-mentor`。
 - 套件還沒發佈時：`npm i -g <套件資料夾路徑>`。
 - 產出位置：`.code-mentor/output/docs/<來源>-<hash>/`，每個分支／MR／range 一個資料夾，裡面有 `diff.json`、`guide.json`、`index.html`、`guide.md`、`diagrams/`（`.code-mentor/` 會自動被 git 忽略）。
@@ -105,9 +107,30 @@ code-mentor 只負責 diff 的收集、渲染與覆蓋檢查。講解內容由�
 - 同一個來源再跑 `collect` 預設沿用並覆蓋那個資料夾（`diff.json` 更新、`guide.json` 沿用、`build` 覆蓋報告），不要問使用者。只有使用者說「開新副本」「另存一份」「不要蓋掉」時才加 `--new`（工具 `new: true`），會另開 `-2`、`-3`。
 - `show`／`check`／`build`／`serve` 預設用最近一次 `collect` 的資料夾。同一個 repo 可能有別的工作階段在 collect，所以工具模式下呼叫時都帶上 `dir`（填 collect 回報的路徑），並確認 `check`／`build` 印出的工作資料夾正確。
 
+## 先選範圍：Diff 或模組
+
+範圍有兩種。核心問題：使用者要看**改了什麼**，還是**它是什麼**？
+
+- `Diff`：看一次修改（分支、MR、range）。下方「選擇比較範圍」決定比哪兩個版本。
+- `模組`：看一個模組目前的完整程式在做什麼、怎麼做。模組可能由多個 MR 開發。
+
+| 使用者說 | 範圍 | 指令 |
+|---|---|---|
+| 「導讀這個分支」「這次改了什麼」「導讀 MR !12」 | Diff | 見「選擇比較範圍」 |
+| 「導讀 xxx 模組」「完整看一次 xxx」「這個模組在做什麼、怎麼做」 | 模組 | `code-mentor collect --module <路徑>`（多個路徑用逗號分隔） |
+| 「把 MR !12 和 !15 合起來看整個功能」 | 模組 | `code-mentor collect --module-mr 12,15` |
+| 「把兩個 MR 的修改合起來看」 | Diff | `code-mentor collect --range a..b` |
+| 只給一個路徑，看不出要哪一種 | 問 | 只問一題：「要看這個路徑這次的修改，還是整個模組的完整程式？」得到答案前不 `collect` |
+
+- 明確參數優先於上表：`/code-mentor 模組:教學 src/xxx`、`diff:概覽`、`--module`。
+- `/code-mentor` 的提示裡有「範圍：…（使用者用參數指定）」時，以它為準。
+- 模組模式看某個版本加 `--at <ref>`；`--module` 與 `--module-mr` 可並用，檔案取聯集。兩者都不能和 `--mr`、`--range`、`--base` 並用。
+- 報告上的範圍標籤由工具依 `collect` 的方式決定。不要把範圍寫進 `guide.json`。
+- 模組模式在流程第 2 步加讀 `references/module.md`。
+
 ## 選擇比較範圍
 
-先決定比較範圍，再執行 `collect`。
+範圍是 Diff 時，先決定比較範圍，再執行 `collect`。
 
 | 使用者說 | 指令 |
 |---|---|
@@ -130,7 +153,7 @@ code-mentor 只負責 diff 的收集、渲染與覆蓋檢查。講解內容由�
 **讀一站、寫一站。** 不要先把所有 diff 讀完，最後才一次寫 `guide.json`。對話放不下時，較早讀的 diff 會被移出對話，你就得重讀。寫進 `guide.json` 的內容不會消失。
 
 1. `code-mentor collect [選項]`：讀印出的表格（id、狀態、+/−、旗標 gen／large、路徑、hunk 數）。`collect` 已停用 Git 的外部 textconv；二進位檔仍列在清單，不會冒充文字 diff。
-2. 讀本 skill 資料夾的 `references/plan.md`（站的結構、覆蓋、`guide.json` 的骨架欄位）。只讀一次。`collect` 的表格有 migration 或產生檔（旗標 gen）時，同時讀 `references/migration.md`。
+2. 讀本 skill 資料夾的 `references/plan.md`（站的結構、覆蓋、`guide.json` 的骨架欄位）。只讀一次。`collect` 的表格有 migration 或產生檔（旗標 gen）時，同時讀 `references/migration.md`。模組模式同時讀 `references/module.md`。
 3. **先寫規劃。** 只看 `collect` 的表格，把**所有檔案**按情境歸類：核心程式、接線、產生檔、其他變更。馬上把規劃寫進 `guide.json`：`title`、`need`、`depth`、每一站的 `id`／`title`／`hunks`（先填整檔 id，例如 `f13`；順序照 `references/plan.md`「站內順序」），`kinds`（前端／後端／資料模型），以及產生檔與雜訊的 `files[path].summary`／`skip`。每站先只留這三個欄位當骨架。這一步只對「從路徑看不出去向」的檔案用 `show`。
    同時寫**功能總覽**：`summary`、`features`（每個功能的 `title`／`what`／`why`／`status`／`stations`）、`outOfScope`、`unknowns`。依據是 commit 訊息、MR 說明、`collect` 的表格；入口檔（畫面、Controller、API）看不出功能時才 `show` 它。不要為了這一步讀完整份 diff。功能用使用者看得見的行為描述，不寫類別或方法名。
 3.5. **先給使用者確認功能總覽**（`概覽` 等級跳過）：跑 `code-mentor build`，打開 HTML（只有「功能總覽」有內容），在回覆列出功能清單，問「功能有沒有缺或理解錯？確認後我再寫各站的 code 講解」。**停下來等回答**；使用者指出缺漏就先改 `features` 與站的規劃。使用者一開始說「不用確認」「直接寫完」時不停。
@@ -139,6 +162,7 @@ code-mentor 只負責 diff 的收集、渲染與覆蓋檢查。講解內容由�
    2. 依 `references/station.md` 的規則把這一站**一次寫完**：`situation`／`purpose`／`did`／`change`、`chain`、callout、core 註解與 detail 註解（核心檔的 `hunks` 改成 hunk id）。寫哪些欄位照「每一級寫什麼」。篇幅按變更的影響分配，不按 hunk 數平均分配。不要先寫 core、之後再回頭補 detail：回頭補要重讀 diff 與 `guide.json`。
    3. **局部存檔**：用編輯工具只換掉這站的骨架，不要整份覆寫 `guide.json`（整份覆寫的輸出量會隨檔案變大一直累加）。寫完的站不要再 `show` 它的 diff，也不要重讀整份 `guide.json`。
 4.5. `導讀`／`教學` 等級：所有站寫完後，讀 `references/spine.md`，為每個**會寫入資料**的使用者操作（新增、註銷…）寫一條 `spines`。這時各站已讀過，主線用站裡已知的事實組成；只為了 `ref` 或確認寫入哪張表才 `show` 單一 hunk。寫完把 `features[].spine` 連上。
+4.6. `導讀`／`教學` 等級：讀 `references/tables.md`，從站的呼叫鏈追到 `DbContext`，把功能讀寫的每張表寫進 `tables`（有 `*ModelSnapshot.cs` 時用 `from`）；確定不讀寫資料表時填 `noTables`。
 5. 只有 `教學` 等級：讀 `references/logic.md`，挑出含決策、轉換或規則的核心方法，填 `logic`。一次寫一個 section，寫完就存檔。沒有這類方法（純接線、設定）時可以不填。
 6. `code-mentor check`：修到 0 個錯誤；它只檢查格式與覆蓋，不代表講解內容正確。抽查主要情境、產生檔說明與行註解，刪除套版或沒有證據的說法。中途想知道還有哪些檔案沒涵蓋，也跑 `check`，不要為此重讀 `guide.json`。
 7. `code-mentor build`：在工作資料夾產生 `index.html` 與 `guide.md`（覆蓋上一次的）。

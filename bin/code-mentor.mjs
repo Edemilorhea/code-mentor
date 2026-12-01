@@ -10,6 +10,8 @@ const USAGE = `code-mentor — 把 git diff 轉成情境導向的 code 導讀
 
 用法：
   code-mentor collect [--base <ref>] [--range <a..b>] [--mr <iid> [--remote origin] [--target <branch>]] [--no-worktree] [--keep-cr] [--include-ignored] [--new]
+  code-mentor collect --module <路徑,…> [--module-mr <iid,…> [--remote origin] [--target <branch>]] [--at <ref>] [--include-ignored] [--new]
+                                         （模組模式：讀模組目前的完整檔案；不可與 --mr、--range、--base 並用）
   code-mentor show <fileId|hunkId|path> [--dir <dir>]
   code-mentor check [--dir <dir>]
   code-mentor build [--dir <dir>] [--out <dir>] [--force]

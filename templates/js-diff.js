@@ -55,6 +55,9 @@ function setSplit(s, save) {
   if (save) lsSet('dg.split', String(s));
 }
 
+// module mode (diff.source.mode === 'module'): whole files, one column, no +/− and no format-only detection
+var MOD = (D.source || {}).mode === 'module';
+document.documentElement.classList.toggle('mod', MOD);
 var files = D.files, byId = {}, byPath = {}, hunkById = {};
 files.forEach(function (f) { byId[f.id] = f; byPath[f.path] = f; f.hunks.forEach(function (x) { hunkById[x.id] = [f, x]; }); });
 function resolve(ref) {
@@ -67,7 +70,7 @@ var FMT_Q = /\.(m?[jt]sx?|cjs|mts|cts|css|scss|less)$/i, FMT_N = /\.(cs|java|kt|
 var FMT_TOTAL = 0;
 files.forEach(function (f) {
   f._fmt = 0;
-  if (f.generated || f.binary || !(FMT_Q.test(f.path) || FMT_N.test(f.path))) return;
+  if (MOD || f.generated || f.binary || !(FMT_Q.test(f.path) || FMT_N.test(f.path))) return;
   f.hunks.forEach(function (x) { f._fmt += markFormat(x.lines, FMT_Q.test(f.path)); });
   FMT_TOTAL += f._fmt;
 });
@@ -110,7 +113,7 @@ document.addEventListener('click', function (e) {
 function setRoleOpen(k, open) {
   BLOCKS.forEach(function (b) { if (b.isConnected && roleOf(byId[b.dataset.file]) === k && (b.dataset.open === '1') !== open) b.setOpen(open, open); });
 }
-var KL = { why: '為什麼', good: '好處', risk: '風險', bug: '問題', info: '說明', what: '改了什麼', how: '怎麼改', syntax: '語法／用法' };
+var KL = { why: '為什麼', good: '好處', risk: '風險', bug: '問題', info: '說明', what: MOD ? '做什麼' : '改了什麼', how: MOD ? '怎麼做' : '怎麼改', syntax: '語法／用法' };
 
 // ---- notes ----
 function seeLabel(see) {
@@ -187,7 +190,7 @@ function hunkHtml(f, hk, ns, mode, lang, b, focus, hideFmt) {
   var index = shownHunks.indexOf(hk) + 1, total = shownHunks.length, count = counts(hk);
   var oldRange = 'L' + hk.oldStart + (count.o ? '–L' + (hk.oldStart + count.o - 1) : '（0 行）');
   var newRange = 'L' + hk.newStart + (count.n ? '–L' + (hk.newStart + count.n - 1) : '（0 行）');
-  var label = '<span class="hi">區塊 ' + index + '/' + total + ' · 舊 ' + oldRange + ' · 新 ' + newRange + '</span>';
+  var label = '<span class="hi">區塊 ' + index + '/' + total + (MOD ? ' · ' + newRange : ' · 舊 ' + oldRange + ' · 新 ' + newRange) + '</span>';
   if (scope && scope.indexOf(hk.id) < 0) label += '<span class="outside">本站範圍外</span>';
   var rows = pairRows(hk, ns, mode);
   if (hideFmt) {
@@ -278,7 +281,7 @@ function gapClick(b, btn) {
 }
 
 // ---- block ----
-function modeOf(b) { return b._ov || VIEW.mode; }
+function modeOf(b) { return MOD ? 'inline' : b._ov || VIEW.mode; }
 // long lines: side-by-side wraps by default (like GitLab), single column scrolls; the toolbar overrides per block
 function wrapOf(b) { return b._wrap != null ? b._wrap : modeOf(b) === 'sbs'; }
 function fullOf(b) { return b._fv != null ? b._fv : VIEW.full; }
@@ -305,11 +308,12 @@ function fillBlock(b, force) {
     hs.forEach(function (x, i) {
       if (whole) body += gap(i);
       // the whole-file view shows every line of the file, so it never hides format-only rows
-      body += hunkHtml(f, x, hunkNoteFilter(ns, f, x), mode, lang, b, focus, !full && VIEW.hideFmt);
+      body += hunkHtml(f, x, hunkNoteFilter(ns, f, x), mode, lang, b, focus, !full && !MOD && VIEW.hideFmt);
     });
     if (whole) body += gap(hs.length);
   }
-  var cg = mode === 'sbs' ? '<colgroup><col style="width:52px"><col class="cm"><col style="width:52px"><col></colgroup>' : '<colgroup><col style="width:52px"><col style="width:52px"><col style="width:20px"><col></colgroup>';
+  // module mode: old and new line numbers are the same, so one number column (the old one is hidden in report.css)
+  var cg = mode === 'sbs' ? '<colgroup><col style="width:52px"><col class="cm"><col style="width:52px"><col></colgroup>' : '<colgroup>' + (MOD ? '<col style="width:0">' : '<col style="width:52px">') + '<col style="width:52px"><col style="width:20px"><col></colgroup>';
   var bd = b.querySelector('.bd');
   bd.innerHTML = (full && b._scope ? '<div class="scope-hint">完整檔案；標為「本站範圍外」的區塊與區塊間的內容不屬於本站引用。</div>' : '')
     + '<table class="df ' + mode + '">' + cg + body + '</table>' + (mode === 'sbs' ? '<div class="sph" title="拖曳調整左右欄寬，雙擊還原"></div>' : '')
@@ -381,8 +385,9 @@ function mkBlock(ref, notes, opts) {
   d.className = 'blk'; d.dataset.file = f.id; d.dataset.hunk = r.hunk ? r.hunk.id : ''; d._scope = opts && opts.hunks || (r.hunk ? [r.hunk.id] : null); d._notes = notes || []; d._gaps = {}; d._ov = null; d._fv = null; d._unfold = {}; d._hunkClosed = {}; d._selectedHunk = null;
   var open = (opts && opts.forceOpen) || !(f.generated || FOLD_ROLES[roleOf(f)]);
   d.dataset.open = open ? '1' : '0';
-  var tags = (f.generated && roleOf(f) !== '產生檔' ? '<span class="flag">產生檔</span>' : '') + (f.large ? '<span class="flag">大修改</span>' : '') + (f._fmt && f._fmt === f.additions + f.deletions ? '<span class="flag">僅格式化</span>' : '');
-  d.innerHTML = '<div class="fh">' + roleTag(f) + '<span class="p">' + h(f.path) + (r.hunk ? ' <span class="st">' + h(r.hunk.id) + '</span>' : '') + '</span><span class="st">' + h(f.status) + '</span><span class="add">+' + f.additions + '</span><span class="del">−' + f.deletions + '</span>' + tags
+  var tags = (f.generated && roleOf(f) !== '產生檔' ? '<span class="flag">產生檔</span>' : '') + (f.large ? '<span class="flag">' + (MOD ? '大檔案' : '大修改') + '</span>' : '') + (f._fmt && f._fmt === f.additions + f.deletions ? '<span class="flag">僅格式化</span>' : '');
+  var stat = MOD ? '<span class="st">' + (f.loc || 0) + ' 行</span>' : '<span class="st">' + h(f.status) + '</span><span class="add">+' + f.additions + '</span><span class="del">−' + f.deletions + '</span>';
+  d.innerHTML = '<div class="fh">' + roleTag(f) + '<span class="p">' + h(f.path) + (r.hunk ? ' <span class="st">' + h(r.hunk.id) + '</span>' : '') + '</span>' + stat + tags
     + '<span class="sp"></span><a href="#files/' + f.id + '" data-nohead="1">依檔案檢視</a><button type="button" class="pk" data-peek="' + h(f.id) + '" title="在右側視窗看整個檔案與全部說明（核心＋細部），不離開目前頁面">側窗</button><button type="button" class="tg"></button><button type="button" class="fv"></button><button type="button" class="fd">' + (open ? '收合' : '展開') + '</button></div>'
     // what the file is and what it is for: whole-file views only (side window, files tab), not every station snippet
     + (opts && opts.forceOpen && g.purpose ? '<div class="fpur"><b>這個檔案：</b>' + inl(g.purpose) + '</div>' : '')
@@ -594,7 +599,7 @@ document.addEventListener('change', function (e) { if (e.target && e.target.id =
     tb.classList.toggle('compact', C);
     // the whole file name, plus the folders that tell same-named files apart (FLABEL, js-app.js)
     var fl = typeof FLABEL !== 'undefined' && FLABEL[f.id];
-    q('.nm').textContent = fl ? (fl.dir ? fl.dir + '/' : '') + fl.name : f.path; q('.nm').title = f.path + '\n快捷鍵：n 下一個檔案、Shift+n 上一個檔案、x 收合／展開區塊';
+    q('.nm').textContent = fl ? (fl.dir ? fl.dir + '/' : '') + fl.name : f.path; q('.nm').title = f.path + '\n快捷鍵：n 下一個檔案、Shift+n 上一個檔案、] 下一個區塊、[ 上一個區塊、x 收合／展開區塊';
     // full text, or a symbol in compact mode; the tooltip always carries the full meaning
     var lab = function (a, full, short) { var el = q('[data-tb=' + a + ']'); if (el.dataset.tip == null) el.dataset.tip = el.title || ''; el.textContent = C ? short : full; el.title = (el.dataset.tip || full) + keyTip(a); };
     lab('open', open ? '收合檔案' : '展開檔案', open ? '▾' : '▸');
@@ -602,6 +607,7 @@ document.addEventListener('change', function (e) { if (e.target && e.target.id =
     lab('peek', inPeek ? '關閉側窗' : '開側窗', inPeek ? '✕' : '⧉');
     q('[data-tb=peek]').classList.toggle('on', inPeek);
     lab('mode', modeOf(cur) === 'sbs' ? '改單欄' : '改並排', modeOf(cur) === 'sbs' ? '▤' : '◫');
+    q('[data-tb=mode]').disabled = MOD; // module mode is single column only
     lab('full', fullOf(cur) ? '只看重點' : '看完整', fullOf(cur) ? '◎' : '▣');
     lab('wrap', wrapOf(cur) ? '不換行' : '自動換行', wrapOf(cur) ? '→' : '↩');
     lab('u20', '↑20', '↑'); lab('uall', '↑全部', '⇈'); lab('d20', '↓20', '↓'); lab('dall', '↓全部', '⇊');
@@ -668,6 +674,32 @@ document.addEventListener('change', function (e) { if (e.target && e.target.id =
     var fh = next.querySelector('.fh'); if (fh) { fh.setAttribute('tabindex', '-1'); fh.focus({ preventScroll: true }); }
     update();
   }
+  // ] / [: the next or previous hunk header in page order, across cards (folded cards are skipped, folded hunks are not).
+  // The header lands just below the tab bar, takes focus, and becomes the hunk that x toggles.
+  function jumpHunk(dir) {
+    var pb = peekBlk(), scroller = pb && pb.closest('.dg-peek .pc');
+    var list = pb ? [pb] : BLOCKS.filter(function (b) { return b.isConnected && b.offsetParent && !b.closest('.dg-peek') && b.dataset.open === '1'; });
+    var hs = [];
+    list.forEach(function (b) { b.querySelectorAll('button[data-hunk-toggle]').forEach(function (bt) { hs.push({ b: b, bt: bt }); }); });
+    if (!hs.length) return;
+    hs.sort(function (x, y) { return x.bt.compareDocumentPosition(y.bt) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1; });
+    var bar = document.querySelector('.tabbar');
+    var top = scroller ? scroller.getBoundingClientRect().top + 8 : (bar ? bar.getBoundingClientRect().bottom : 0) + 8;
+    var owner = pb || pinned || cur, i = -1, next;
+    if (owner && owner._selectedHunk) for (var k = 0; k < hs.length; k++) if (hs[k].b === owner && hs[k].bt.dataset.hunkToggle === owner._selectedHunk && onScreen(owner)) i = k;
+    if (i < 0) { // nothing chosen yet: the first header below / last header above the reading line
+      for (var m = 0; m < hs.length; m++) { var t = hs[m].bt.getBoundingClientRect().top; if (dir > 0 ? t > top + 1 : t < top - 1) { next = hs[m]; if (dir > 0) break; } }
+    } else next = hs[i + dir];
+    if (!next) return;
+    var dy = next.bt.getBoundingClientRect().top - top;
+    if (scroller) scroller.scrollTop += dy; else window.scrollBy(0, dy);
+    next.b._selectedHunk = next.bt.dataset.hunkToggle;
+    next.b.querySelectorAll('tr.selected').forEach(function (r) { r.classList.remove('selected'); });
+    next.bt.closest('tr').classList.add('selected');
+    if (!pb) pinned = next.b;
+    next.bt.focus({ preventScroll: true });
+    update();
+  }
   // x: fold or unfold one hunk of the current card: the one last toggled, else the hunk header nearest above the reading line
   function toggleHunk() {
     if (!cur || cur.dataset.open !== '1') return;
@@ -717,6 +749,7 @@ document.addEventListener('change', function (e) { if (e.target && e.target.id =
     if (e.key === 't') { e.preventDefault(); setOff(!OFF); return; }
     if (e.key === 'n' || e.key === 'N') { e.preventDefault(); jump(e.key === 'n' ? 1 : -1); return; }
     if (e.key === 'x') { e.preventDefault(); toggleHunk(); return; }
+    if (e.key === ']' || e.key === '[') { e.preventDefault(); jumpHunk(e.key === ']' ? 1 : -1); return; }
     var sc = SCROLL[e.key];
     if (sc) {
       pinned = null; // reading by scrolling again: the current card follows the viewport center

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { runCollect, runShow, runCheck, runBuild } from '../lib/run.mjs';
-import { promptHelp, depthOf } from '../lib/prompt-help.mjs';
+import { promptHelp, depthOf, scopeOf } from '../lib/prompt-help.mjs';
 
 const SKILL_FILE = fileURLToPath(new URL('../skill/code-mentor/SKILL.md', import.meta.url));
 
@@ -55,10 +55,14 @@ export default {
           includeIgnored: bool('保留符合 .gitignore 的檔案'),
           keepCr: bool('保留 CR 字元'),
           new: bool('另開新副本資料夾，不覆蓋這個來源既有的產出（只在使用者要求時使用）'),
+          module: str('模組模式：路徑或 pathspec，逗號分隔；讀出模組目前的完整檔案（不可與 base、range、mr 並用）'),
+          moduleMr: str('模組模式：開發這個模組的 MR／PR 編號，逗號分隔；檔案取這些 MR 變更檔（與 module 並用時取聯集）'),
+          at: str('模組模式：讀這個 ref 的版本（預設工作目錄；有 moduleMr 時預設最後一個 MR 的 head）'),
         }),
         i => {
           const opts = {};
-          for (const k of ['base', 'range', 'mr', 'remote', 'target']) if (i[k] != null) opts[k] = String(i[k]);
+          for (const k of ['base', 'range', 'mr', 'remote', 'target', 'module', 'at']) if (i[k] != null) opts[k] = String(i[k]);
+          if (i.moduleMr != null) opts['module-mr'] = String(i.moduleMr);
           if (i.noWorktree) opts['no-worktree'] = true;
           if (i.includeIgnored) opts['include-ignored'] = true;
           if (i.keepCr) opts['keep-cr'] = true;
@@ -93,6 +97,10 @@ export default {
           const depthLine = depth
             ? `深度等級：${depth}（使用者用參數指定，以此為準）`
             : '深度等級：未用參數指定。依 code-mentor skill「深度等級」從使用者的話判斷，判斷不出來就用「導讀」。';
+          const scope = scopeOf(argument);
+          const scopeLine = scope
+            ? `範圍：${scope}（使用者用參數指定）`
+            : '範圍：未指定，依 skill「選擇比較範圍」判斷；路徑只給一個且看不出是看修改還是看全貌時，先問使用者一題';
           const res = await ctx.skill.list();
           const list = Array.isArray(res) ? res : (res?.data ?? []);
           const has = id => (list.some(s => s.id === id || s.name === id) ? '有' : '沒有');
@@ -104,6 +112,7 @@ export default {
 - diagram-design：${has('diagram-design')}
 
 ${depthLine}
+${scopeLine}
 
 依 code-mentor skill「內容大腦」選擇路徑，依「深度等級」決定等級並寫進 guide.json 的 depth。操作 diff 一律用 code_mentor 工具（collect、show、check、build），不要另外用 shell 呼叫 code-mentor CLI。`;
           await ctx.session.prompt({ sessionID: invocation.sessionID, text, delivery: invocation.delivery });

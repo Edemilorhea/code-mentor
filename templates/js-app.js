@@ -1,8 +1,11 @@
 // ---- app: header, tabs, views ----
 var $main = document.getElementById('main'), $toc = document.getElementById('toc');
 var ST = { done: ['done', '✅ 已完成'], unverified: ['unverified', '⚠️ 未驗證'], gap: ['gap', '❌ 缺口'] };
-var CK = { why: '為什麼', good: '好處', risk: '風險', bug: '問題', what: '改了什麼', how: '怎麼改', syntax: '語法／用法' };
+var CK = { why: '為什麼', good: '好處', risk: '風險', bug: '問題', what: MOD ? '做什麼' : '改了什麼', how: MOD ? '怎麼做' : '怎麼改', syntax: '語法／用法' };
 var SRC = D.source || { mode: 'branch' };
+// the tabs that have content, rendered by build-html.mjs (tabsHtml) into <template id="tabs">
+var TABS_HTML = (document.getElementById('tabs') || {}).innerHTML || '';
+var TABS = (TABS_HTML.match(/data-t="\w+"/g) || []).map(function (m) { return m.slice(8, -1); });
 var units = [];
 (G.scenarios || []).forEach(function (sc) { (sc.stations || []).forEach(function (s) { units.push({ s: s, sc: sc }); }); });
 (G.mechanisms || []).forEach(function (m) { units.push({ s: m, mech: true }); });
@@ -51,18 +54,23 @@ function mappingHtml(f) {
 
 // ---- views ----
 function head() {
-  var adds = 0, dels = 0; files.forEach(function (f) { adds += f.additions; dels += f.deletions; });
+  var adds = 0, dels = 0, loc = 0; files.forEach(function (f) { adds += f.additions; dels += f.deletions; loc += f.loc || 0; });
   var mr = SRC.mr, what = SRC.mode === 'mr' ? 'MR !' + mr.iid : SRC.mode === 'range' ? D.target : D.target;
   var depth = G.depth || '導讀', dinfo = (G.depthInfo || {})[depth] || '';
+  var scope = MOD ? '模組' : 'Diff', sinfo = MOD ? '範圍：模組，讀模組目前的完整檔案' : '範圍：Diff，讀這次的修改';
   var s = '<header class="top prose"><div class="eyebrow">Code Mentor</div><h1>' + h(G.title || (mr && mr.title) || 'Code Mentor') + '</h1>';
-  s += '<div class="meta">基準 <code>' + h(D.base) + '</code>（merge-base <code>' + h(D.baseline) + '</code>）→ ' + h(what) + '　分支 <code>' + h(D.branch) + '</code>　' + h(D.date) + (D.uncommitted ? '　含未 commit 變更' : '') + '</div>';
+  if (MOD) {
+    s += '<div class="meta">模組 ' + (SRC.paths || []).map(function (p) { return '<code>' + h(p) + '</code>'; }).join('、') + '（版本 ' + (SRC.at ? '<code>' + h(SRC.at) + '</code>' : '工作目錄') + '）　分支 <code>' + h(D.branch) + '</code>　' + h(D.date) + (D.uncommitted ? '　含未 commit 變更' : '') + '</div>';
+    (SRC.mrs || []).forEach(function (m) { s += '<div class="meta">MR !' + h(m.iid) + ' ' + (m.url ? '<a href="' + h(m.url) + '">' + h(m.title || ('!' + m.iid)) + '</a>' : h(m.title || '')) + (m.author ? '　作者 ' + h(m.author) : '') + '</div>'; });
+    if ((D.missing || []).length) s += '<div class="meta">已不存在的檔案：' + D.missing.map(function (p) { return '<code>' + h(p) + '</code>'; }).join('、') + '</div>';
+  } else s += '<div class="meta">基準 <code>' + h(D.base) + '</code>（merge-base <code>' + h(D.baseline) + '</code>）→ ' + h(what) + '　分支 <code>' + h(D.branch) + '</code>　' + h(D.date) + (D.uncommitted ? '　含未 commit 變更' : '') + '</div>';
   if (mr) s += '<div class="meta">' + (mr.url ? '<a href="' + h(mr.url) + '">' + h(mr.title || ('!' + mr.iid)) + '</a>' : h(mr.title || '')) + (mr.author ? '　作者 ' + h(mr.author) : '') + (mr.target ? '　目標 <code>' + h(mr.target) + '</code>' : '') + '</div>';
   if (mr && mr.description) s += '<details class="commits"><summary>MR 說明</summary>' + md(mr.description) + '</details>';
   if (G.summary) s += '<div class="lead">' + inl(G.summary) + '</div>';
-  s += '<div class="keyline"><span><b>' + files.length + '</b> 個檔案</span><span class="add">+' + adds + '</span><span class="del">−' + dels + '</span>' + (G.intent ? '<span>意圖：' + h(G.intent) + '</span>' : '') + ((D.ignored || []).length ? '<span title="' + h(D.ignored.join('\n')) + '">已排除 ' + D.ignored.length + ' 個 .gitignore 檔案</span>' : '') + '</div>';
+  s += '<div class="keyline"><span><b>' + files.length + '</b> 個檔案</span>' + (MOD ? '<span><b>' + loc + '</b> 行</span>' : '<span class="add">+' + adds + '</span><span class="del">−' + dels + '</span>') + (G.intent ? '<span>意圖：' + h(G.intent) + '</span>' : '') + ((D.ignored || []).length ? '<span title="' + h(D.ignored.join('\n')) + '">已排除 ' + D.ignored.length + ' 個 .gitignore 檔案</span>' : '') + '</div>';
   if ((D.commits || []).length) s += '<details class="commits"><summary>' + D.commits.length + ' 個 commit</summary><ul>' + D.commits.map(function (c) { return '<li><code>' + h(c.hash) + '</code> ' + h(c.subject) + '</li>'; }).join('') + '</ul></details>';
   s += '</header>';
-  s += '<div class="tabbar"><nav class="tabs">' + (HAS_OV ? '<a href="#overview" data-t="overview">功能總覽</a>' : '') + (HAS_SP ? '<a href="#spine" data-t="spine">主線</a>' : '') + '<a href="#scenario" data-t="scenario">依情境</a><a href="#files" data-t="files">依檔案</a><a href="#mech" data-t="mech">機制／架構</a>' + ((G.logic || []).length ? '<a href="#logic" data-t="logic">邏輯導讀</a>' : '') + '</nav><span class="depth-badge" data-depth="' + h(depth) + '" title="' + h(dinfo) + '">' + h(depth) + '</span></div><div class="content" id="content"></div>';
+  s += '<div class="tabbar"><nav class="tabs">' + TABS_HTML + '</nav><span class="depth-badge" data-depth="' + h(depth) + '" title="' + h(sinfo + '\n深度：' + depth + (dinfo ? '，' + dinfo : '')) + '">' + h(scope + ':' + depth) + '</span></div><div class="content" id="content"></div>';
   return s;
 }
 // ---- display settings panel (button at the bottom of the sidebar) ----
@@ -88,9 +96,9 @@ var FR_OPEN = false;
 document.addEventListener('toggle', function (e) { if (e.target.classList && e.target.classList.contains('frd')) FR_OPEN = e.target.open; }, true);
 function panelHtml() {
   return '<div class="ph">Diff</div>'
-    + sw('set-sbs', VIEW.mode === 'sbs', '並排顯示', '關閉時為單欄')
+    + (MOD ? '' : sw('set-sbs', VIEW.mode === 'sbs', '並排顯示', '關閉時為單欄'))
     + sw('set-full', VIEW.full, '顯示完整檔案', '關閉時只顯示註解附近的重點')
-    + (FMT_TOTAL ? sw('fmtck', VIEW.hideFmt, '隱藏格式化差異 <span class="n">' + FMT_TOTAL + ' 行</span>', '只改了換行、縮排、空白、單雙引號或結尾逗號的行不顯示；整段或整個檔案都是格式化時一起隱藏。有註解的地方不隱藏。') : '')
+    + (FMT_TOTAL && !MOD ? sw('fmtck', VIEW.hideFmt, '隱藏格式化差異 <span class="n">' + FMT_TOTAL + ' 行</span>', '只改了換行、縮排、空白、單雙引號或結尾逗號的行不顯示；整段或整個檔案都是格式化時一起隱藏。有註解的地方不隱藏。') : '')
     // one row that opens the 12 role switches; the summary names what is folded now
     + '<details class="frd"' + (FR_OPEN ? ' open' : '') + '><summary title="選哪幾類檔案一開始就收合；切換時畫面上的同類檔案也馬上收合或展開。記在這個瀏覽器。"><span class="tx">預設收合</span><span class="n">' + h(Object.keys(FOLD_ROLES).join('、') || '無') + '</span></summary>'
     + ROLES.map(function (r, i) { return sw('set-fr-' + i, !!FOLD_ROLES[r[0]], '<span class="rt" style="--c:' + r[1] + '">' + h(r[0]) + '</span>', '打開：這類檔案馬上收合，以後開報告也收合；關閉：馬上展開'); }).join('') + '</details>'
@@ -206,6 +214,42 @@ function viewMech() {
   }
   (G.mechanisms || []).forEach(function (m) { c.appendChild(stationCard({ s: m, mech: true })); toc += '<a href="#m-' + h(m.id) + '" data-jump="m-' + h(m.id) + '">' + h(m.title || m.id) + '</a>'; });
   if (!c.childNodes.length) { var e = document.createElement('p'); e.className = 'empty'; e.textContent = '沒有機制／架構說明。'; c.appendChild(e); }
+  return { node: c, toc: toc };
+}
+// ---- 資料表: the tables the feature reads or writes, changed or not ----
+function dbCols(cols) {
+  // four columns so the table fits the reading width: key and null sit under the name and type, state values under the meaning
+  return '<div class="dbt"><table class="sp-t"><colgroup><col style="width:20%"><col style="width:17%"><col style="width:32%"><col style="width:31%"></colgroup><thead><tr><th>欄位</th><th>型別</th><th>意義</th><th>來源</th></tr></thead><tbody>' + cols.map(function (c) {
+    var vals = c.values && typeof c.values === 'object' ? '<div class="dbv">' + Object.keys(c.values).map(function (k) { return '<span><code>' + h(k) + '</code> ' + h(c.values[k]) + '</span>'; }).join('') + '</div>' : '';
+    var type = c.type ? '<code>' + h(c.type) + (c.maxLength != null && String(c.type).indexOf('(') < 0 ? '(' + h(c.maxLength) + ')' : '') + '</code>' : '';
+    return '<tr><td><code>' + h(c.name) + '</code>' + (c.key ? '<div class="dbk">' + h(c.key) + '</div>' : '') + '</td><td>' + type + (c.nullable == null ? '' : '<div class="dbk">' + (c.nullable ? '可為 null' : '必填') + '</div>') + '</td>'
+      + '<td>' + (c.meaning ? inl(c.meaning) : c.comment ? '<span class="meta">' + h(c.comment) + '</span>' : '') + vals + '</td><td>' + inl(c.source || '') + '</td></tr>';
+  }).join('') + '</tbody></table></div>';
+}
+function viewTables() {
+  var c = document.createDocumentFragment(), toc = '';
+  if (G.dbErSvg) {
+    var er = document.createElement('section'); er.className = 'card'; er.id = 'tables-er';
+    er.innerHTML = '<div class="prose"><h3>關聯圖</h3><p class="meta">只畫用到的欄位與主鍵／外鍵。</p></div>' + erBox(G.dbErSvg);
+    c.appendChild(er); toc += '<a href="#tables-er" data-jump="tables-er">關聯圖</a>';
+  }
+  (G.dbTables || []).forEach(function (t) {
+    var d = document.createElement('section'); d.className = 'card dbtable'; d.id = 't-' + t.id;
+    var name = t.table || t.name || t.entity || t.id, st = t.status === 'verified' ? ['done', '已驗證'] : t.status === 'unverified' ? ['unverified', '未驗證'] : null;
+    var links = (t.stations || []).map(function (id) {
+      var r = stationRef(id); if (r) return '<a href="#scenario" data-goto="s-' + h(id) + '"><span class="num">' + h(r.num) + '</span>' + h(r.s.title || id) + '</a>';
+      var p = spineRef(id); return p ? '<a href="#spine" data-gosp="p-' + h(id) + '"><span class="num">主線</span>' + h(p.s.title || id) + '</a>' : h(id);
+    }).join('　');
+    var used = (t.columns || []).filter(function (x) { return x.used; }), rest = (t.columns || []).filter(function (x) { return !x.used; });
+    d.innerHTML = '<div class="prose"><h3><code>' + h(name) + '</code>' + (t.access ? '<span class="chip neutral">' + h(t.access) + '</span>' : '') + (st ? '<span class="chip ' + st[0] + '">' + st[1] + '</span>' : '') + '</h3><div class="three">'
+      + (t.entity ? '<div><b>Entity</b> <span class="v"><code>' + h(t.entity) + '</code></span></div>' : '')
+      + (t.db ? '<div><b>DbContext</b> <span class="v">' + h(t.db) + '</span></div>' : '')
+      + (links ? '<div><b>用到的站</b> <span class="v">' + links + '</span></div>' : '') + '</div>'
+      + (t.purpose ? md(t.purpose) : '')
+      + (used.length ? dbCols(used) : '')
+      + (rest.length ? '<details class="dbrest"><summary>其他 ' + rest.length + ' 個欄位</summary>' + dbCols(rest) + '</details>' : '') + '</div>';
+    c.appendChild(d); toc += '<a href="#t-' + h(t.id) + '" data-jump="t-' + h(t.id) + '">' + h(name) + '</a>';
+  });
   return { node: c, toc: toc };
 }
 // ---- 功能總覽: what the branch does and why, no code ----
@@ -435,14 +479,17 @@ function noteRef(btn) {
   if (card && /^s-/.test(card.id)) {
     var sid = card.id.slice(2), st = null, sc0 = null;
     (G.scenarios || []).forEach(function (sc) { (sc.stations || []).forEach(function (s) { if (s.id === sid) { st = s; sc0 = sc; } }); });
-    if (st) where = '第 ' + numbering(sc0)[sid] + ' 站「' + (st.title || sid) + '」';
-  } else if (card && /^m-/.test(card.id)) where = '機制「' + ((G.mechanisms || []).filter(function (m) { return 'm-' + m.id === card.id; })[0] || {}).title + '」';
-  else if (card && /^l-/.test(card.id)) where = '邏輯導讀「' + ((G.logic || []).filter(function (l) { return 'l-' + l.id === card.id; })[0] || {}).question + '」';
+    if (st) where = '第 ' + numbering(sc0)[sid] + ' 站「' + (st.title || sid) + '」（' + sid + '）';
+  } else if (card && /^m-/.test(card.id)) where = '機制「' + ((G.mechanisms || []).filter(function (m) { return 'm-' + m.id === card.id; })[0] || {}).title + '」（' + card.id.slice(2) + '）';
+  else if (card && /^l-/.test(card.id)) where = '邏輯導讀「' + ((G.logic || []).filter(function (l) { return 'l-' + l.id === card.id; })[0] || {}).question + '」（' + card.id.slice(2) + '）';
   else where = '依檔案';
   var txt = nb ? nb.cloneNode(true) : null; if (txt) { Array.prototype.forEach.call(txt.querySelectorAll('.nk,.xref'), function (x) { x.remove(); }); }
   var gist = txt ? txt.textContent.replace(/\s+/g, ' ').trim() : '';
-  if (gist.length > 28) gist = gist.slice(0, 28) + '…';
-  return '看不懂：' + where + ' ' + (f ? f.path.slice(f.path.lastIndexOf('/') + 1) : '') + ' ' + btn.dataset.q + (gist ? '（' + gist + '）' : '');
+  if (gist.length > 40) gist = gist.slice(0, 40) + '…';
+  // three lines: which report (a new chat must not rely on .code-mentor/current), which note and code, which text
+  var scope = (MOD ? '模組' : 'Diff') + ':' + (G.depth || '導讀');
+  return '看不懂：報告 ' + (G.workDir || '（未記錄，請告訴 AI 報告資料夾）') + '（' + scope + '）\n'
+    + where + ' ' + (f ? f.path : '') + ' ' + btn.dataset.q + (gist ? '\n說明開頭：「' + gist + '」' : '');
 }
 function copyText(s, done) {
   function legacy() {
@@ -470,7 +517,8 @@ function viewFiles() {
   var hint = layerHint(); if (hint) c.appendChild(hint);
   var list = files.filter(function (f) { return inLayer(f.path, LAYER); });
   var key = function (f) { return (FSORT === 'kind' ? KINDS.indexOf(kindOf(f.path)) + '\u0000' : '') + dirOf(f.path) + '\u0000' + f.path; };
-  if (FSORT === 'size') list.sort(function (a, b) { return (b.additions + b.deletions) - (a.additions + a.deletions); });
+  var size = function (f) { return MOD ? f.loc || 0 : f.additions + f.deletions; };
+  if (FSORT === 'size') list.sort(function (a, b) { return size(b) - size(a); });
   else list.sort(function (a, b) { return key(a) < key(b) ? -1 : 1; }); // sort by dir first so each group stays contiguous
   var max = Math.max.apply(null, [1].concat(files.map(function (f) { return f.additions + f.deletions; })));
   // one file row (main list) + its sidebar link
@@ -478,9 +526,9 @@ function viewFiles() {
     var refs = refsOf(f), g = (G.files || {})[f.path] || {};
     var wrap = document.createElement('div'); wrap.id = 'file-' + f.id;
     var tot = f.additions + f.deletions, w = Math.max(6, Math.round(90 * tot / max)), aw = tot ? Math.round(100 * f.additions / tot) : 0;
-    var flags = (f.generated ? '<span class="flag">產生檔</span>' : '') + (f.large ? '<span class="flag">大修改</span>' : '') + (!refs.length && !g.skip ? '<span class="flag">未提及</span>' : '') + (g.skip ? '<span class="flag">略過</span>' : '');
+    var flags = (f.generated ? '<span class="flag">產生檔</span>' : '') + (f.large ? '<span class="flag">' + (MOD ? '大檔案' : '大修改') + '</span>' : '') + (!refs.length && !g.skip ? '<span class="flag">未提及</span>' : '') + (g.skip ? '<span class="flag">略過</span>' : '');
     var row = document.createElement('div'); row.className = 'frow';
-    row.innerHTML = '<span class="rt" style="--c:' + ROLE_C[roleOf(f)] + '">' + h(roleOf(f)) + '</span><span class="nm">' + (FSORT === 'size' ? h(f.path) : fileName(f)) + '</span><span class="meta">' + h(f.status) + '</span><span class="add">+' + f.additions + '</span><span class="del">−' + f.deletions + '</span><span class="bar" style="width:' + w + 'px"><span style="width:100%"><i class="a" style="width:' + aw + '%"></i><i class="d" style="width:' + (100 - aw) + '%"></i></span></span>' + flags
+    row.innerHTML = '<span class="rt" style="--c:' + ROLE_C[roleOf(f)] + '">' + h(roleOf(f)) + '</span><span class="nm">' + (FSORT === 'size' ? h(f.path) : fileName(f)) + '</span>' + (MOD ? '<span class="meta">' + (f.loc || 0) + ' 行</span>' : '<span class="meta">' + h(f.status) + '</span><span class="add">+' + f.additions + '</span><span class="del">−' + f.deletions + '</span><span class="bar" style="width:' + w + 'px"><span style="width:100%"><i class="a" style="width:' + aw + '%"></i><i class="d" style="width:' + (100 - aw) + '%"></i></span></span>') + flags
       + '<span class="refs">' + refs.map(function (u) { return '<a href="#' + (u.mech ? 'mech' : 'scenario') + '" data-jump="' + (u.mech ? 'm-' : 's-') + h(u.s.id) + '">' + h(u.s.title || u.s.id) + '</a>'; }).join('') + '</span>' + (g.summary ? '<span class="meta" style="flex-basis:100%">' + inl(g.summary) + '</span>' : '');
     wrap.appendChild(row);
     var holder = document.createElement('div'); wrap.appendChild(holder);
@@ -624,18 +672,27 @@ function doJump(fid, line, hid) {
 
 // ---- router ----
 var view = null, cur = null;
+var TAB_RE = /^(overview|spine|scenario|files|tables|mech|logic)$/;
+// hash -> tab: a tab name that is not shown falls back to the first shown tab; a section id goes to the tab that holds it
+function tabOf(k) {
+  if (TABS.indexOf(k) >= 0) return k;
+  if (TAB_RE.test(k)) return TABS[0] || 'scenario';
+  var by = [[/^ov-/, 'overview'], [/^p-/, 'spine'], [/^t-/, 'tables'], [/^m-/, 'mech']];
+  for (var i = 0; i < by.length; i++) if (by[i][0].test(k) && TABS.indexOf(by[i][1]) >= 0) return by[i][1];
+  return 'scenario';
+}
 function render() {
-  var hs = (location.hash || (HAS_OV ? '#overview' : '#scenario')).slice(1).split('/'), tab = hs[0] === 'files' || hs[0] === 'mech' || hs[0] === 'logic' || (hs[0] === 'overview' && HAS_OV) || (hs[0] === 'spine' && HAS_SP) ? hs[0] : /^ov-/.test(hs[0]) && HAS_OV ? 'overview' : /^p-/.test(hs[0]) && HAS_SP ? 'spine' : 'scenario';
+  var hs = (location.hash || (HAS_OV ? '#overview' : '#scenario')).slice(1).split('/'), tab = tabOf(hs[0]);
   if (cur !== tab) {
     BLOCKS.length = 0; if (lgOff) lgOff(); closePeek();
-    var v = tab === 'overview' ? viewOverview() : tab === 'spine' ? viewSpine() : tab === 'files' ? viewFiles() : tab === 'mech' ? viewMech() : tab === 'logic' ? viewLogic() : viewScenario();
+    var v = tab === 'overview' ? viewOverview() : tab === 'spine' ? viewSpine() : tab === 'files' ? viewFiles() : tab === 'tables' ? viewTables() : tab === 'mech' ? viewMech() : tab === 'logic' ? viewLogic() : viewScenario();
     var ct = document.getElementById('content'); ct.innerHTML = ''; ct.appendChild(v.node);
     $toc.innerHTML = v.toc; cur = tab; spyOn = null; fitErs();
     Array.prototype.forEach.call(document.querySelectorAll('.tabs a'), function (a) { a.classList.toggle('on', a.dataset.t === tab); });
     var fs = document.getElementById('fsort'); if (fs) { fs.value = FSORT; fs.onchange = function () { FSORT = fs.value; lsSet('dg.fsort', FSORT); cur = null; render(); }; }
   }
   if (tab === 'files' && hs[1]) doJump(hs[1], hs[2], hs[3]);
-  else if (!hs[1] && hs[0] && !/^(overview|spine|scenario|files|mech|logic)$/.test(hs[0])) { var el = document.getElementById(hs[0]); if (el) el.scrollIntoView(); }
+  else if (!hs[1] && hs[0] && !TAB_RE.test(hs[0])) { var el = document.getElementById(hs[0]); if (el) el.scrollIntoView(); }
   spySoon();
 }
 // a station hidden by the current layer: switch to 整體, then scroll
@@ -653,10 +710,10 @@ function toggleAll(open) {
     var seen = {}, nf = 0, big = 0, lines = 0;
     targets.forEach(function (x) {
       var f = x._f || byId[x.dataset.file]; if (seen[f.id]) return; seen[f.id] = 1;
-      nf++; if (f.large || f.generated) big++; lines += f.additions + f.deletions;
+      nf++; if (f.large || f.generated) big++; lines += MOD ? f.loc || 0 : f.additions + f.deletions;
     });
     if (!nf) return;
-    if (!window.confirm('要展開 ' + nf + ' 個檔案區塊嗎？其中 ' + big + ' 個是大修改或產生檔，合計約 ' + lines + ' 行變更。全部展開可能讓頁面變慢。')) return;
+    if (!window.confirm('要展開 ' + nf + ' 個檔案區塊嗎？其中 ' + big + ' 個是' + (MOD ? '大檔案' : '大修改') + '或產生檔，合計約 ' + lines + (MOD ? ' 行' : ' 行變更') + '。全部展開可能讓頁面變慢。')) return;
   }
   targets.forEach(function (x) {
     if (cur === 'files') { if (open) openFile(x, x._f, false, true); else x.lastChild.innerHTML = ''; }
@@ -672,7 +729,7 @@ document.addEventListener('click', function (e) {
   else if (t.dataset.see) { e.preventDefault(); jumpTo(t.dataset.see); }
   else if (t.dataset.goto) { e.preventDefault(); var gid = t.dataset.goto; if (cur !== 'scenario') location.hash = '#scenario'; setTimeout(function () { scrollToId(gid); }, 0); }
   else if (t.dataset.jump) {
-    var id = t.dataset.jump, want = /^l-/.test(id) ? 'logic' : /^m-/.test(id) ? 'mech' : 'scenario';
+    var id = t.dataset.jump, want = /^l-/.test(id) ? 'logic' : /^m-/.test(id) ? 'mech' : /^t-/.test(id) ? 'tables' : 'scenario';
     if (t.closest('.dg-toc') || t.closest('.refs')) {
       e.preventDefault();
       var tab = cur === 'files' && t.closest('.refs') ? want : cur;
