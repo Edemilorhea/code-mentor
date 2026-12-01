@@ -164,10 +164,19 @@ function stationCard(u, nums, sc) {
   t += '</div>'; d.innerHTML = t;
   if (u.mech && (s.svg || s.diagramFile)) { var fg = document.createElement('div'); fg.innerHTML = (s.svg ? erBox(s.svg) : '') + dfileLink(s); d.appendChild(fg); }
   // in a layer view a station only shows that layer's code; mechanisms always show all of theirs
-  var notes = visibleNotes(s.notes);
+  var notes = visibleNotes(s.notes), groups = [], seen = {};
   (s.hunks || []).forEach(function (ref) {
     if (!u.mech && !refInLayer(ref)) return;
-    var b = mkBlock(ref, notes); if (b) d.appendChild(b);
+    var r = resolve(ref); if (!r) return;
+    var group = seen[r.file.id];
+    if (!group) { group = { file: r.file, hunks: [], whole: false }; seen[r.file.id] = group; groups.push(group); }
+    if (!r.hunk) group.whole = true;
+    else if (group.hunks.indexOf(r.hunk.id) < 0) group.hunks.push(r.hunk.id);
+  });
+  groups.forEach(function (group) {
+    var ownNotes = notes.filter(function (n) { var r = resolve(n.hunk); return r && r.file === group.file && (group.whole || !r.hunk || group.hunks.indexOf(r.hunk.id) >= 0); });
+    var b = mkBlock(group.file.id, ownNotes, group.whole ? null : { hunks: group.hunks });
+    if (b) d.appendChild(b);
   });
   return d;
 }

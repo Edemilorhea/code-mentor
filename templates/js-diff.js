@@ -183,23 +183,36 @@ function fmtRow(r) { return r.fmt && !r.inL && !r.inR && !hasNote(r); }
 // b: block (for unfolded state); focus: fold rows outside annotated ranges;
 // hideFmt: remove format-only rows, and the whole hunk (header included) when nothing else is left to read
 function hunkHtml(f, hk, ns, mode, lang, b, focus, hideFmt) {
-  var rows = pairRows(hk, ns, mode), o = ['<tr class="h"><td colspan="4">' + h(hk.header) + '</td></tr>'];
+  var scope = b._scope, index = f.hunks.indexOf(hk) + 1, count = counts(hk);
+  var oldRange = 'L' + hk.oldStart + (count.o ? '–L' + (hk.oldStart + count.o - 1) : '（0 行）');
+  var newRange = 'L' + hk.newStart + (count.n ? '–L' + (hk.newStart + count.n - 1) : '（0 行）');
+  var label = '<span class="hi">區塊 ' + index + '/' + f.hunks.length + ' · 舊 ' + oldRange + ' · 新 ' + newRange + '</span>';
+  if (scope && scope.indexOf(hk.id) < 0) label += '<span class="outside">本站範圍外</span>';
+  var rows = pairRows(hk, ns, mode), o = ['<tr class="h"><td colspan="4">' + label + '<span class="hh">' + h(hk.header) + '</span></td></tr>'];
   if (hideFmt) {
     rows = rows.filter(function (r) { return !fmtRow(r); });
     if (!rows.some(function (r) { return r.l !== r.r || hasNote(r); })) return '';
   }
-  var cr = focus ? coreRanges(ns) : null, i = 0;
+  var cr = focus && rows.some(hasNote) ? coreRanges(ns) : null, keep = null, i = 0;
+  if (focus && !cr) {
+    keep = {};
+    rows.forEach(function (r, k) {
+      if ((r.l && r.l.t !== ' ') || (r.r && r.r.t !== ' ') || hasNote(r))
+        for (var j = Math.max(0, k - CTX); j <= Math.min(rows.length - 1, k + CTX); j++) keep[j] = true;
+    });
+  }
+  function shown(k) { return !focus || (cr ? rowKept(rows[k], cr) : keep[k]); }
   function emit(r) {
     o.push(mode === 'sbs' ? noteRowSbs(r.above.L, r.above.R) : noteRowInline(r.above.L.concat(r.above.R)));
     o.push(mode === 'sbs' ? rowSbs(r, lang) : rowInline(r, lang));
     o.push(mode === 'sbs' ? noteRowSbs(r.below.L, r.below.R) : noteRowInline(r.below.L.concat(r.below.R)));
   }
   while (i < rows.length) {
-    if (!cr || rowKept(rows[i], cr)) { emit(rows[i++]); continue; }
-    var j = i; while (j < rows.length && !rowKept(rows[j], cr)) j++;
+    if (shown(i)) { emit(rows[i++]); continue; }
+    var j = i; while (j < rows.length && !shown(j)) j++;
     var key = hk.id + ':' + i;
     if (b._unfold[key]) { o.push('<tr class="gap"><td colspan="4"><button type="button" class="un" data-refold="' + h(key) + '">⋮ 收合這 ' + (j - i) + ' 行</button></td></tr>'); rows.slice(i, j).forEach(emit); }
-    else o.push('<tr class="gap"><td colspan="4"><button type="button" data-fold="' + h(key) + '">⋯ 略過 ' + (j - i) + ' 行（不在註解範圍），點開</button></td></tr>');
+    else o.push('<tr class="gap"><td colspan="4"><button type="button" data-fold="' + h(key) + '">⋯ 略過 ' + (j - i) + ' 行，點開</button></td></tr>');
     i = j;
   }
   return o.join('');
@@ -272,13 +285,15 @@ function fvLabel(b) {
 function fillBlock(b, force) {
   var mode = modeOf(b), full = fullOf(b), key = mode + (full ? ':full' : '') + (VIEW.hideFmt ? ':nofmt' : '') + ':' + (typeof LAYER === 'string' ? LAYER : '');
   if (!force && b.dataset.done === '1' && b.dataset.rmode === key) return;
-  var f = byId[b.dataset.file], hk = b.dataset.hunk && !full ? hunkById[b.dataset.hunk][1] : null, hs = hk ? [hk] : f.hunks, lang = langOf(f.path), ns = b._notes || [], body = '';
+  var f = byId[b.dataset.file], hk = b.dataset.hunk && !full ? hunkById[b.dataset.hunk][1] : null;
+  var hs = full ? f.hunks : b._scope ? f.hunks.filter(function (x) { return b._scope.indexOf(x.id) >= 0; }) : hk ? [hk] : f.hunks;
+  var lang = langOf(f.path), ns = b._notes || [], body = '';
   // a station's notes may target other files: only this file's own line notes switch on focus mode
-  var focus = !full && hasLineNotes(ns.filter(function (n) { var hb = hunkById[n.hunk]; return n.hunk === f.id || n.hunk === f.path || (hb && hb[0] === f); }));
+  var focus = !full && (!!b._scope || hasLineNotes(ns.filter(function (n) { var hb = hunkById[n.hunk]; return n.hunk === f.id || n.hunk === f.path || (hb && hb[0] === f); })));
   if (!hs.length) body = '<tr class="h"><td colspan="4">' + (f.binary ? '二進位檔' : '沒有內容變更（僅改名或權限）') + '</td></tr>';
   else {
     // full: whole file (all hunks + every gap line); focus: annotated rows only, no gap bars
-    var whole = !hk && !focus;
+    var whole = full || (!hk && !b._scope && !focus);
     var gap = function (i) {
       var g = gapInfo(f, hs, i); if (!g) return '';
       return full ? ctxRows(g, g.start, g.end, f, mode, lang) : gapHtml(b, f, g, i, mode, lang);
@@ -292,12 +307,13 @@ function fillBlock(b, force) {
   }
   var cg = mode === 'sbs' ? '<colgroup><col style="width:52px"><col class="cm"><col style="width:52px"><col></colgroup>' : '<colgroup><col style="width:52px"><col style="width:52px"><col style="width:20px"><col></colgroup>';
   var bd = b.querySelector('.bd');
-  bd.innerHTML = '<table class="df ' + mode + '">' + cg + body + '</table>' + (mode === 'sbs' ? '<div class="sph" title="拖曳調整左右欄寬，雙擊還原"></div>' : '')
+  bd.innerHTML = (full && b._scope ? '<div class="scope-hint">完整檔案；標為「本站範圍外」的區塊與區塊間的內容不屬於本站引用。</div>' : '')
+    + '<table class="df ' + mode + '">' + cg + body + '</table>' + (mode === 'sbs' ? '<div class="sph" title="拖曳調整左右欄寬，雙擊還原"></div>' : '')
     + '<div class="sxb ' + mode + '"><div class="sxl"><i></i></div>' + (mode === 'sbs' ? '<div class="sxr"><i></i></div>' : '') + '</div>';
   b.dataset.done = '1'; b.dataset.rmode = key; b.classList.toggle('wrapall', wrapOf(b));
   var pk = b.closest('.dg-peek'); if (pk) pk.classList.toggle('sbs', mode === 'sbs'); // the side window widens for side by side
   b.style.removeProperty('--sxl'); b.style.removeProperty('--sxr');
-  sxWatch(b, bd.firstChild);
+  sxWatch(b, bd.querySelector('table.df'));
   var tg = b.querySelector('.tg');
   tg.textContent = '顯示：' + (mode === 'sbs' ? '並排' : '單欄');
   b.querySelector('.fv').textContent = fvLabel(b);
@@ -355,7 +371,7 @@ function setUi(v) { UI = Math.round(Math.min(1.4, Math.max(0.9, v)) * 100) / 100
 function mkBlock(ref, notes, opts) {
   var r = resolve(ref); if (!r) return null;
   var f = r.file, g = (D.guideFiles || {})[f.path] || (G.files || {})[f.path] || {}, d = document.createElement('div');
-  d.className = 'blk'; d.dataset.file = f.id; d.dataset.hunk = r.hunk ? r.hunk.id : ''; d._notes = notes || []; d._gaps = {}; d._ov = null; d._fv = null; d._unfold = {};
+  d.className = 'blk'; d.dataset.file = f.id; d.dataset.hunk = r.hunk ? r.hunk.id : ''; d._scope = opts && opts.hunks || (r.hunk ? [r.hunk.id] : null); d._notes = notes || []; d._gaps = {}; d._ov = null; d._fv = null; d._unfold = {};
   var open = (opts && opts.forceOpen) || !(f.generated || FOLD_ROLES[roleOf(f)]);
   d.dataset.open = open ? '1' : '0';
   var tags = (f.generated && roleOf(f) !== '產生檔' ? '<span class="flag">產生檔</span>' : '') + (f.large ? '<span class="flag">大修改</span>' : '') + (f._fmt && f._fmt === f.additions + f.deletions ? '<span class="flag">僅格式化</span>' : '');
@@ -440,7 +456,8 @@ function setGlobalFull(v) {
 function fmtOnlyBlock(b) {
   var f = byId[b.dataset.file], hk = b.dataset.hunk ? hunkById[b.dataset.hunk][1] : null;
   if (!f._fmt) return false;
-  if ((b._notes || []).some(function (n) { var hb = hunkById[n.hunk]; return n.hunk === f.id || n.hunk === f.path || (hb && hb[0] === f); })) return false;
+  if ((b._notes || []).some(function (n) { var hb = hunkById[n.hunk]; return n.hunk === f.id || n.hunk === f.path || (hb && hb[0] === f && (!b._scope || b._scope.indexOf(hb[1].id) >= 0)); })) return false;
+  if (b._scope) return f.hunks.filter(function (x) { return b._scope.indexOf(x.id) >= 0; }).every(function (x) { return x.lines.every(function (l) { return l.t === ' ' || l.f; }); });
   if (!hk) return f._fmt === f.additions + f.deletions;
   return hk.lines.every(function (l) { return l.t === ' ' || l.f; });
 }
