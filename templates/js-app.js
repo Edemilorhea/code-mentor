@@ -107,8 +107,20 @@ function panelHtml() {
     + sz('code', '所有程式碼', CODEFS + 'px', '一次調整所有 diff 的字級；工具列的 A− A+ 只調整單一檔案')
     + '<div class="ph">版面</div>'
     + sw('set-tb', VIEW.tb === 'compact', '精簡工具列', '底部浮動工具列只顯示符號，滑鼠停留看說明')
-    + sw('set-textw', TEXTW === 'fill', '文字填滿寬度', '關閉時內容置中，最寬 1240px');
+    + sw('set-textw', TEXTW === 'fill', '文字填滿寬度', '關閉時內容置中，最寬 1240px')
+    + '<div class="ph">快捷鍵</div>'
+    + '<div class="sz kset" title="一般版：方向鍵與 PageUp／PageDown；vim 版：h j k l f b。記在這個瀏覽器。"><span>按鍵</span><span class="ctl" role="group" aria-label="快捷鍵版本">'
+    + ['std', 'vim'].map(function (k) { return '<button type="button" data-keys="' + k + '" aria-pressed="' + (KEYSET === k) + '">' + (k === 'vim' ? 'vim' : '一般') + '</button>'; }).join('')
+    + '</span></div><button type="button" class="klink" data-keyhelp>查看快捷鍵（?）</button>';
 }
+// key set buttons: only their pressed state changes; rebuilding the panel here would make this same click
+// look like a click outside the panel and close it
+document.addEventListener('click', function (e) {
+  var t = e.target.closest && e.target.closest('[data-keys],[data-keyhelp]'); if (!t) return;
+  if (t.hasAttribute('data-keyhelp')) { keyHelp(true); return; }
+  setKeys(t.dataset.keys);
+  t.parentNode.querySelectorAll('[data-keys]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === t)); });
+});
 function syncSeg() { var p = document.getElementById('dpnl'); if (p && !p.hidden) p.innerHTML = panelHtml(); }
 function setPanel(open) {
   var p = document.getElementById('dpnl'), b = document.querySelector('[data-ui=set]'); if (!p) return;

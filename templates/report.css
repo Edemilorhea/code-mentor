@@ -99,6 +99,26 @@ b,strong{font-weight:600;color:var(--fg)}
 .sz button{appearance:none;width:30px;height:28px;border:0;background:var(--surface);color:var(--fg);cursor:pointer;font:500 var(--fs-sm)/1 var(--font-sans)}
 .sz button:hover{background:var(--sunken)}
 .sz .v{min-width:52px;text-align:center;font:500 var(--fs-xs)/1 var(--font-mono);color:var(--muted);border-inline:1px solid var(--line-strong);height:28px;line-height:28px}
+/* keyboard set: 一般 / vim segmented buttons, and the link that opens the ? help */
+.kset button{width:auto;padding:0 12px}
+.kset button+button{border-left:1px solid var(--line-strong)}
+.kset button[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent)}
+.klink{appearance:none;border:0;background:none;padding:4px 0;color:var(--accent);font:500 var(--fs-sm)/1.4 var(--font-sans);cursor:pointer}
+.klink:hover{text-decoration:underline}
+/* ? help: the keys of the current set, over a dimmed page */
+.dg-keys{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.45)}
+.dg-keys[hidden]{display:none}
+.dg-keys .kp{width:min(560px,100%);max-height:calc(100vh - 48px);overflow:auto;padding:12px 18px 14px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);color:var(--fg);box-shadow:0 12px 36px rgba(0,0,0,.4);font-size:var(--fs-sm)}
+.dg-keys .kh{display:flex;align-items:center;gap:10px;font-size:calc(15px*var(--ui))}
+.dg-keys .ks{color:var(--muted);font-size:var(--fs-xs);border:1px solid var(--line-strong);border-radius:999px;padding:2px 8px}
+.dg-keys .kx{margin-left:auto;appearance:none;border:0;background:none;color:var(--muted);cursor:pointer;font-size:16px;padding:4px}
+.dg-keys .kx:hover{color:var(--fg)}
+.dg-keys .ph{font:600 var(--fs-xs)/1.3 var(--font-mono);letter-spacing:.08em;color:var(--faint);margin:12px 0 4px}
+.dg-keys dl{display:grid;grid-template-columns:7.5em 1fr;gap:5px 14px;margin:0;align-items:center}
+.dg-keys dt{white-space:nowrap}
+.dg-keys dd{margin:0;color:var(--fg)}
+.dg-keys kbd{display:inline-block;min-width:1.6em;padding:1px 6px;margin-right:2px;text-align:center;border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:5px;background:var(--sunken);color:var(--fg)}
+.dg-keys .kf{margin:12px 0 0;color:var(--muted);font-size:var(--fs-xs)}
 /* text width: text always spans the content column; "fill" = the column uses the whole window,
    off = the column (text and diffs together) is centred with a comfortable maximum width */
 :root .prose,:root .lead,:root .sc-title,:root .top h1{max-width:none}

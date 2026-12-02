@@ -523,6 +523,9 @@ document.addEventListener('change', function (e) { if (e.target && e.target.id =
   });
 })();
 
+// ---- keyboard shortcut set ('std' or 'vim', remembered per browser); the toolbar block below fills in
+// setKeys (switch sets) and keyHelp (open/close the ? help), which the display settings panel in js-app.js calls ----
+var KEYSET = lsGet('dg.keys', '') === 'vim' ? 'vim' : 'std', setKeys = function () {}, keyHelp = function () {};
 // ---- floating toolbar: controls the block nearest the viewport's vertical center; while the side window is open, its block ----
 (function () {
   var tb = document.getElementById('dtb'); if (!tb) return;
@@ -599,7 +602,7 @@ document.addEventListener('change', function (e) { if (e.target && e.target.id =
     tb.classList.toggle('compact', C);
     // the whole file name, plus the folders that tell same-named files apart (FLABEL, js-app.js)
     var fl = typeof FLABEL !== 'undefined' && FLABEL[f.id];
-    q('.nm').textContent = fl ? (fl.dir ? fl.dir + '/' : '') + fl.name : f.path; q('.nm').title = f.path + '\n快捷鍵：n 下一個檔案、Shift+n 上一個檔案、] 下一個區塊、[ 上一個區塊、x 收合／展開區塊';
+    q('.nm').textContent = fl ? (fl.dir ? fl.dir + '/' : '') + fl.name : f.path; q('.nm').title = nmTip(f.path);
     // full text, or a symbol in compact mode; the tooltip always carries the full meaning
     var lab = function (a, full, short) { var el = q('[data-tb=' + a + ']'); if (el.dataset.tip == null) el.dataset.tip = el.title || ''; el.textContent = C ? short : full; el.title = (el.dataset.tip || full) + keyTip(a); };
     lab('open', open ? '收合檔案' : '展開檔案', open ? '▾' : '▸');
@@ -732,38 +735,131 @@ document.addEventListener('change', function (e) { if (e.target && e.target.id =
     else if (a === 'c20' || a === 'call') return collapse(a === 'call');
     update();
   });
-  // Single-key shortcuts for the toolbar (GitHub style: no modifier, ignored while typing).
-  // Each one clicks its toolbar button, so a disabled button stays a no-op and the toolbar's own logic is reused.
-  var KEYS = { o: 'open', p: 'peek', s: 'mode', a: 'full', w: 'wrap', u: 'u20', U: 'uall', d: 'd20', D: 'dall', c: 'c20', C: 'call', '-': 'fs-', '=': 'fs+', '+': 'fs+', '0': 'fsv' };
-  // Scrolling keys (work with or without the toolbar): j/k one small step, h/l one page (h = PgDn, l = PgUp).
-  // They scroll the side window when the current block is in it, else the page.
-  var SCROLL = { j: 1, k: -1, h: 2, l: -2 };
-  var KEYOF = {};
-  Object.keys(KEYS).forEach(function (k) { if (!KEYOF[KEYS[k]]) KEYOF[KEYS[k]] = /^[A-Z]$/.test(k) ? 'Shift+' + k : k; });
-  function keyTip(a) { return KEYOF[a] ? '（快捷鍵 ' + KEYOF[a] + '）' : ''; }
-  ['fs-', 'fsv', 'fs+'].forEach(function (a) { var el = q('[data-tb="' + a + '"]'); if (el) el.title += keyTip(a); });
+  // ---- keyboard: one table for both key sets (dg.keys: 'std' = arrows and page keys, 'vim' = h j k l f b) ----
+  // Key names are e.key values: a shifted letter is its capital, any other shifted key is written 'Shift+<key>'.
+  // No modifier other than Shift, ignored while typing. run() returning false means nothing happened, so the
+  // browser keeps the key (std arrows when the code cannot move sideways). Toolbar rows click their button,
+  // so a disabled button stays a no-op and the toolbar's own logic is reused.
+  // Up/down and page keys scroll the side window when the current block is in it, else the page.
+  function scroll(n) {
+    pinned = null; // reading by scrolling again: the current card follows the viewport center
+    var box = cur && cur.closest('.dg-peek .pc'), vh = box ? box.clientHeight : window.innerHeight;
+    var dy = Math.abs(n) === 1 ? n * 80 : (n > 0 ? 1 : -1) * Math.round(vh * 0.9);
+    if (box) box.scrollTop += dy; else window.scrollBy(0, dy);
+  }
+  // Moves the current card's code sideways (±2: about one column width); in side by side both columns move together,
+  // so the same position stays lined up. No effect when the lines wrap or nothing is wider than its column.
+  function sideScroll(dir) {
+    var bd = cur && cur.dataset.open === '1' && cur.querySelector('.bd'), bars = bd ? bd.querySelectorAll('.sxb .sxl,.sxb .sxr') : [], moved = false;
+    for (var i = 0; i < bars.length; i++) {
+      var sc = bars[i]; if (sc.style.display === 'none' || sc.parentNode.style.display === 'none' || sc.scrollWidth <= sc.clientWidth) continue;
+      var x0 = sc.scrollLeft; sc.scrollLeft += Math.abs(dir) === 1 ? dir * 80 : (dir > 0 ? 1 : -1) * Math.round(sc.clientWidth * 0.8);
+      if (sc.scrollLeft !== x0) moved = true;
+    }
+    return moved;
+  }
+  function click(a) {
+    return function () {
+      if (!cur) return false;
+      var btn = q('[data-tb="' + a + '"]'); if (!btn || btn.disabled) return false;
+      btn.click();
+    };
+  }
+  // std omitted: the same keys in both sets; run omitted: click the toolbar button named by id
+  function K(id, group, label, vim, std, run) { return { id: id, group: group, label: label, vim: vim, std: std == null ? vim : std, run: run || click(id) }; }
+  var KEYMAP = [
+    K('down', '移動', '往下捲一小段', 'j', 'ArrowDown', function () { scroll(1); }),
+    K('up', '移動', '往上捲一小段', 'k', 'ArrowUp', function () { scroll(-1); }),
+    K('pgdn', '移動', '下一頁', 'f', 'PageDown', function () { scroll(2); }),
+    K('pgup', '移動', '上一頁', 'b', 'PageUp', function () { scroll(-2); }),
+    K('right', '移動', '程式碼往右', 'l', 'ArrowRight', function () { return sideScroll(1); }),
+    K('left', '移動', '程式碼往左', 'h', 'ArrowLeft', function () { return sideScroll(-1); }),
+    K('right2', '移動', '程式碼往右一欄寬', 'L', 'Shift+ArrowRight', function () { return sideScroll(2); }),
+    K('left2', '移動', '程式碼往左一欄寬', 'H', 'Shift+ArrowLeft', function () { return sideScroll(-2); }),
+    K('next', '檔案與區塊', '下一個檔案', 'n', null, function () { jump(1); }),
+    K('prev', '檔案與區塊', '上一個檔案', 'N', null, function () { jump(-1); }),
+    K('hnext', '檔案與區塊', '下一個區塊', ']', null, function () { jumpHunk(1); }),
+    K('hprev', '檔案與區塊', '上一個區塊', '[', null, function () { jumpHunk(-1); }),
+    K('hunk', '檔案與區塊', '收合／展開區塊', 'x', null, function () { toggleHunk(); }),
+    K('open', '檔案與區塊', '收合／展開檔案', 'o'),
+    K('peek', '檔案與區塊', '開／關側窗', 'p'),
+    K('tb', '檔案與區塊', '顯示／收合工具列', 't', null, function () { setOff(!OFF); }),
+    K('mode', '顯示', '並排／單欄', 's'),
+    K('full', '顯示', '看完整檔案／只看重點', 'a'),
+    K('wrap', '顯示', '長行自動換行', 'w'),
+    K('u20', '顯示', '展開上方摺疊 20 行', 'u'),
+    K('uall', '顯示', '展開上方整段摺疊', 'U'),
+    K('d20', '顯示', '展開下方摺疊 20 行', 'd'),
+    K('dall', '顯示', '展開下方整段摺疊', 'D'),
+    K('c20', '顯示', '收回離畫面中央最近的一段展開', 'c'),
+    K('call', '顯示', '這個檔案所有展開的行全部收回', 'C'),
+    K('fs-', '顯示', '這個檔案的程式碼字變小', '-'),
+    K('fs+', '顯示', '這個檔案的程式碼字變大', ['=', '+']),
+    K('fsv', '顯示', '這個檔案的程式碼字級還原 14px', '0'),
+    K('help', '顯示', '快捷鍵說明', '?', null, function () { keyHelp(); })
+  ];
+  var KSNAME = { std: '一般版', vim: 'vim 版' }, KNAME = { ArrowDown: '↓', ArrowUp: '↑', ArrowLeft: '←', ArrowRight: '→' };
+  function keysOf(r) { return [].concat(r[KEYSET]); }
+  function fmtKey(k) {
+    var s = /^Shift\+/.test(k) ? 'Shift+' : '', b = s ? k.slice(6) : k;
+    if (/^[A-Z]$/.test(b)) { s = 'Shift+'; b = b.toLowerCase(); }
+    return s + (KNAME[b] || b);
+  }
+  function keyText(r) { return keysOf(r).map(fmtKey).join('／'); }
+  function keyTip(a) {
+    for (var i = 0; i < KEYMAP.length; i++) if (KEYMAP[i].id === a) return '（快捷鍵 ' + keyText(KEYMAP[i]) + '）';
+    return '';
+  }
+  // the file name's tooltip: where it is, then the moving keys of the current set
+  function nmTip(path) {
+    return path + '\n快捷鍵（' + KSNAME[KEYSET] + '）：' + KEYMAP.filter(function (r) { return r.group !== '顯示'; }).map(function (r) { return keyText(r) + ' ' + r.label; }).join('、') + '\n按 ? 看全部快捷鍵';
+  }
+  // the font buttons are not relabelled by update(): their tooltips are refreshed here
+  function fsTips() {
+    ['fs-', 'fsv', 'fs+'].forEach(function (a) {
+      var el = q('[data-tb="' + a + '"]'); if (!el) return;
+      if (el.dataset.tip == null) el.dataset.tip = el.title || '';
+      el.title = el.dataset.tip + keyTip(a);
+    });
+  }
+  fsTips();
+  // ? : the keys of the current set by group; Esc, ? or a click outside the card closes it
+  var help = null;
+  function helpOpen() { return !!help && !help.hidden; }
+  function helpHtml() {
+    var s = '<div class="kp" role="dialog" aria-modal="true" aria-label="快捷鍵"><div class="kh"><b>快捷鍵</b><span class="ks">' + KSNAME[KEYSET] + '</span><button type="button" class="kx" data-keyhelp-close aria-label="關閉" title="關閉（Esc）">✕</button></div>';
+    ['移動', '檔案與區塊', '顯示'].forEach(function (g) {
+      s += '<div class="ph">' + g + '</div><dl>';
+      KEYMAP.forEach(function (r) { if (r.group === g) s += '<dt>' + keysOf(r).map(function (k) { return '<kbd>' + h(fmtKey(k)) + '</kbd>'; }).join(' ') + '</dt><dd>' + h(r.label) + '</dd>'; });
+      s += '</dl>';
+    });
+    return s + '<p class="kf">在「顯示設定」切換一般版／vim 版。</p></div>';
+  }
+  keyHelp = function (open) {
+    if (open == null) open = !helpOpen();
+    if (!help) {
+      help = document.createElement('div'); help.className = 'dg-keys'; help.hidden = true; document.body.appendChild(help);
+      help.addEventListener('click', function (e) { if (e.target === help || e.target.closest('[data-keyhelp-close]')) keyHelp(false); });
+    }
+    if (open) help.innerHTML = helpHtml();
+    help.hidden = !open;
+  };
+  setKeys = function (v) {
+    KEYSET = v === 'vim' ? 'vim' : 'std'; lsSet('dg.keys', KEYSET);
+    fsTips();
+    if (helpOpen()) help.innerHTML = helpHtml();
+    update();
+  };
   document.addEventListener('keydown', function (e) {
+    // registered before the Esc handlers of js-app.js: Esc closes only the help, not also the side window and the panel
+    if (helpOpen() && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); keyHelp(false); return; }
     if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
     var t = e.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-    if (e.key === 't') { e.preventDefault(); setOff(!OFF); return; }
-    if (e.key === 'n' || e.key === 'N') { e.preventDefault(); jump(e.key === 'n' ? 1 : -1); return; }
-    if (e.key === 'x') { e.preventDefault(); toggleHunk(); return; }
-    if (e.key === ']' || e.key === '[') { e.preventDefault(); jumpHunk(e.key === ']' ? 1 : -1); return; }
-    var sc = SCROLL[e.key];
-    if (sc) {
-      pinned = null; // reading by scrolling again: the current card follows the viewport center
-      var box = cur && cur.closest('.dg-peek .pc'), vh = box ? box.clientHeight : window.innerHeight;
-      var dy = Math.abs(sc) === 1 ? sc * 80 : (sc > 0 ? 1 : -1) * Math.round(vh * 0.9);
-      e.preventDefault();
-      if (box) box.scrollTop += dy; else window.scrollBy(0, dy);
-      return;
-    }
-    if (!cur) return;
-    var a = KEYS[e.key]; if (!a) return;
-    var btn = q('[data-tb="' + a + '"]'); if (!btn || btn.disabled) return;
-    e.preventDefault();
-    btn.click();
+    var name = (e.shiftKey && e.key.length > 1 ? 'Shift+' : '') + e.key, row = null;
+    for (var i = 0; i < KEYMAP.length && !row; i++) if (keysOf(KEYMAP[i]).indexOf(name) >= 0) row = KEYMAP[i];
+    if (!row || (helpOpen() && row.id !== 'help')) return;
+    if (row.run() !== false) e.preventDefault();
   });
   // capture: also the side window's own scroll area
   document.addEventListener('scroll', later, { passive: true, capture: true });
