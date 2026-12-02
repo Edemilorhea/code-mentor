@@ -770,8 +770,9 @@ var KEYSET = lsGet('dg.keys', '') === 'vim' ? 'vim' : 'std', setKeys = function 
   var KEYMAP = [
     K('down', '移動', '往下捲一小段', 'j', 'ArrowDown', function () { scroll(1); }),
     K('up', '移動', '往上捲一小段', 'k', 'ArrowUp', function () { scroll(-1); }),
-    K('pgdn', '移動', '下一頁', 'f', 'PageDown', function () { scroll(2); }),
-    K('pgup', '移動', '上一頁', 'b', 'PageUp', function () { scroll(-2); }),
+    // J/K: lowercase is a small step, uppercase a big one (same rule as h/l and H/L); f/b kept for less users
+    K('pgdn', '移動', '下一頁', ['J', 'f'], 'PageDown', function () { scroll(2); }),
+    K('pgup', '移動', '上一頁', ['K', 'b'], 'PageUp', function () { scroll(-2); }),
     K('right', '移動', '程式碼往右', 'l', 'ArrowRight', function () { return sideScroll(1); }),
     K('left', '移動', '程式碼往左', 'h', 'ArrowLeft', function () { return sideScroll(-1); }),
     K('right2', '移動', '程式碼往右一欄寬', 'L', 'Shift+ArrowRight', function () { return sideScroll(2); }),
