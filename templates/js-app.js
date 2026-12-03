@@ -235,7 +235,7 @@ function dbCols(cols) {
     var vals = c.values && typeof c.values === 'object' ? '<div class="dbv">' + Object.keys(c.values).map(function (k) { return '<span><code>' + h(k) + '</code> ' + h(c.values[k]) + '</span>'; }).join('') + '</div>' : '';
     var type = c.type ? '<code>' + h(c.type) + (c.maxLength != null && String(c.type).indexOf('(') < 0 ? '(' + h(c.maxLength) + ')' : '') + '</code>' : '';
     return '<tr><td><code>' + h(c.name) + '</code>' + (c.key ? '<div class="dbk">' + h(c.key) + '</div>' : '') + '</td><td>' + type + (c.nullable == null ? '' : '<div class="dbk">' + (c.nullable ? '可為 null' : '必填') + '</div>') + '</td>'
-      + '<td>' + (c.meaning ? inl(c.meaning) : c.comment ? '<span class="meta">' + h(c.comment) + '</span>' : '') + vals + '</td><td>' + inl(c.source || '') + '</td></tr>';
+      + '<td>' + (c.meaning ? inl(c.meaning) : c.comment ? '<span class="meta">' + h(c.comment) + '</span>' : '') + vals + ruleLinks(c.rule, '服務規則', 'dbr') + '</td><td>' + inl(c.source || '') + '</td></tr>';
   }).join('') + '</tbody></table></div>';
 }
 function viewTables() {
@@ -265,14 +265,49 @@ function viewTables() {
   return { node: c, toc: toc };
 }
 // ---- 功能總覽: what the branch does and why, no code ----
-var HAS_OV = (G.features || []).length > 0;
+var RULES = G.rules || [];
+var HAS_OV = (G.features || []).length > 0 || RULES.length > 0;
+function ruleRef(id) { for (var i = 0; i < RULES.length; i++) if (RULES[i].id === id) return RULES[i]; return null; }
+function idList(v) { return v == null || v === '' ? [] : [].concat(v); }
+// "為了／服務規則" links from a spine step or a column back to the rule it serves
+function ruleLinks(v, label, cls) {
+  return idList(v).map(function (id) {
+    var r = ruleRef(id);
+    return '<div class="' + cls + '"><a href="#overview" data-go="r-' + h(id) + '">' + label + '：<span class="num">' + h(id) + '</span>' + h(r ? r.rule || '' : '') + '</a></div>';
+  }).join('');
+}
+// "Table.Column" -> the 資料表 card holding that table (table/name/entity, case-insensitive)
+function dataTable(s) {
+  s = String(s); var k = s.lastIndexOf('.'), tn = (k > 0 ? s.slice(0, k) : s).toLowerCase(), out = null;
+  (G.dbTables || []).forEach(function (t) { if (!out && [t.table, t.name, t.entity].some(function (x) { return x != null && String(x).toLowerCase() === tn; })) out = t; });
+  return out;
+}
+function rulesCard() {
+  var d = document.createElement('section'); d.className = 'card rules'; d.id = 'ov-rules';
+  d.innerHTML = '<div class="prose"><h3>業務規則</h3><p class="meta">先讀規則：下面的功能、主線、資料表都是為了做到這幾件事。</p>' + RULES.map(function (r) {
+    var st = r.status === 'verified' ? ['done', '已驗證'] : r.status === 'inferred' ? ['unverified', '推測'] : null;
+    var data = idList(r.data).map(function (x) { var t = dataTable(x); return t ? '<a href="#tables" data-go="t-' + h(t.id) + '" title="看資料表"><code>' + h(x) + '</code></a>' : '<code>' + h(x) + '</code>'; }).join('　');
+    return '<div class="rule" id="r-' + h(r.id) + '"><h4><span class="rid">' + h(r.id) + '</span>' + inl(r.rule || '') + (st ? '<span class="chip ' + st[0] + '">' + st[1] + '</span>' : '') + '</h4><div class="three">'
+      + (r.why ? '<div><b>為什麼</b> <span class="v">' + inl(r.why) + '</span></div>' : '')
+      + (r.not ? '<div><b>不是</b> <span class="v">' + inl(r.not) + '</span></div>' : '')
+      + (data ? '<div><b>記在</b> <span class="v">' + data + '</span></div>' : '')
+      + (r.example ? '<div><b>例</b> <span class="v">' + inl(r.example) + '</span></div>' : '') + '</div></div>';
+  }).join('') + '</div>';
+  return d;
+}
 function stationRef(id) {
   var out = null;
   (G.scenarios || []).forEach(function (sc) { (sc.stations || []).forEach(function (s) { if (s.id === id) out = { s: s, num: numbering(sc)[id] }; }); });
   return out;
 }
 function viewOverview() {
-  var c = document.createDocumentFragment(), toc = '<div class="grp">功能</div>';
+  var c = document.createDocumentFragment(), toc = '';
+  // the business rules come first: features, spines and tables all serve them
+  if (RULES.length) {
+    c.appendChild(rulesCard());
+    toc += '<div class="grp">業務規則</div>' + RULES.map(function (r) { return '<a href="#r-' + h(r.id) + '" data-jump="r-' + h(r.id) + '">' + h(r.id) + '. ' + h(r.rule || '') + '</a>'; }).join('');
+  }
+  if ((G.features || []).length) toc += '<div class="grp">功能</div>';
   var top = document.createElement('section'); top.className = 'card'; top.id = 'ov-top';
   // summary already shows in the header above the tabs; only the need is added here
   if (G.need) { top.innerHTML = '<div class="prose"><h3>需求</h3>' + md(G.need) + '</div>'; c.appendChild(top); }
@@ -331,7 +366,7 @@ function viewSpine() {
           var sr = st.station && stationRef(st.station);
           return '<tr><td class="n">' + (k + 1) + '</td><td>' + (r ? '<a href="#files/' + h(r.id) + '" title="' + h(r.path) + '"><code>' + h(fname) + '</code></a>' : h(fname))
             + (st.module ? '<div class="mod">' + h(st.module) + '</div>' : '') + '</td><td>' + inl(st.does || '')
-            + (sr ? ' <a href="#scenario" data-goto="s-' + h(st.station) + '" class="go">→ 站 ' + h(sr.num) + '</a>' : '') + '</td><td>'
+            + (sr ? ' <a href="#scenario" data-goto="s-' + h(st.station) + '" class="go">→ 站 ' + h(sr.num) + '</a>' : '') + ruleLinks(st.rule, '為了', 'forr') + '</td><td>'
             + (st.writes ? '<b class="wr">⇒ ' + h(st.writes) + '</b>' : '') + '</td><td>' + srcCell(st) + '</td></tr>';
         }).join('') + '</tbody></table>';
     }
@@ -689,7 +724,7 @@ var TAB_RE = /^(overview|spine|scenario|files|tables|mech|logic)$/;
 function tabOf(k) {
   if (TABS.indexOf(k) >= 0) return k;
   if (TAB_RE.test(k)) return TABS[0] || 'scenario';
-  var by = [[/^ov-/, 'overview'], [/^p-/, 'spine'], [/^t-/, 'tables'], [/^m-/, 'mech']];
+  var by = [[/^ov-/, 'overview'], [/^r-/, 'overview'], [/^p-/, 'spine'], [/^t-/, 'tables'], [/^m-/, 'mech']];
   for (var i = 0; i < by.length; i++) if (by[i][0].test(k) && TABS.indexOf(by[i][1]) >= 0) return by[i][1];
   return 'scenario';
 }
@@ -733,10 +768,11 @@ function toggleAll(open) {
   });
 }
 document.addEventListener('click', function (e) {
-  var t = e.target.closest ? e.target.closest('[data-see],[data-jump],[data-goto],[data-gosp],[data-all],[data-peek],[data-raw]') : null; if (!t) return;
+  var t = e.target.closest ? e.target.closest('[data-see],[data-jump],[data-goto],[data-gosp],[data-go],[data-all],[data-peek],[data-raw]') : null; if (!t) return;
   if (t.dataset.raw) { var er = t.parentNode, raw = er.classList.toggle('raw'); t.textContent = raw ? '縮小顯示' : '原始大小'; }
   else if (t.dataset.peek) peekFile(t.dataset.peek);
   else if (t.dataset.gosp) { e.preventDefault(); var pid = t.dataset.gosp; if (cur !== 'spine') location.hash = '#spine'; setTimeout(function () { var el = document.getElementById(pid); if (el) el.scrollIntoView(); }, 0); }
+  else if (t.dataset.go) { e.preventDefault(); var go = t.dataset.go, gt = tabOf(go); if (cur !== gt) location.hash = '#' + gt; setTimeout(function () { scrollToId(go); }, 0); }
   else if (t.dataset.all) { setPanel(false); toggleAll(t.dataset.all === 'open'); }
   else if (t.dataset.see) { e.preventDefault(); jumpTo(t.dataset.see); }
   else if (t.dataset.goto) { e.preventDefault(); var gid = t.dataset.goto; if (cur !== 'scenario') location.hash = '#scenario'; setTimeout(function () { scrollToId(gid); }, 0); }

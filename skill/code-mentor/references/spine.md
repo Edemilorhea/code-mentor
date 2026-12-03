@@ -37,7 +37,7 @@
 ```
 
 - `spines`：「主線」分頁（緊接在功能總覽之後）。
-  - `steps[]`：`file`（檔案或 hunk id）、`module`（所在模組）、`does`、`writes`（寫入哪張表，沒寫入留空）、`station`（對應的站 id，必填）。
+  - `steps[]`：`file`（檔案或 hunk id）、`module`（所在模組）、`does`、`writes`（寫入哪張表，沒寫入留空）、`station`（對應的站 id，必填）、`rule`（這一步遵守的業務規則 id，字串或陣列，見 `plan.md` 的 `rules`）。每個 `writes` 非空的步驟都填 `rule`；沒填時 `導讀`／`教學` 的 `check` 警告。報告在這一步顯示「為了：Rn …」，點了跳回規則。
   - `example[]`：同一個具體例子，每張表最後新增或修改的那一列。`table`、`op`、`row`、`link`（靠哪個值串到別的表）。`導讀` 等級可省略。
   - `failure[]`：`when`、`leaves`（會留下什麼）、`fix`（怎麼補救）。
   - `recall`：一題重述題，讀者不看資料回答；`recallAnswer` 選填。

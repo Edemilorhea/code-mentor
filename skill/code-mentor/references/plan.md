@@ -10,6 +10,7 @@
   "intent": "Confirmed|Inferred|Unknown",
   "depth": "概覽|導讀|教學",
   "outOfScope": ["..."], "unknowns": ["..."], "evidence": "用了哪些證據、跑過什麼",
+  "rules": [{ "id": "R1", "rule": "一張自然人憑證對一個登入帳號", "why": "沒有這條，同一個人換一家事業就多一個帳號，停權停不乾淨", "data": ["SCUser.CardNo"], "example": "王小明用卡號 A123 登入", "not": "一家事業授權這個人，是另一件事（R2）", "status": "verified|inferred" }],
   "features": [{ "title": "申請帳號", "what": "申請人填表送出，拿到臨時密碼", "why": "醫院不用再人工開帳號", "status": "done|unverified|gap", "stations": ["s3"] }],
   "scenarios": [{
     "id": "apply", "title": "大同醫院申請帳號", "actor": "申請人",
@@ -39,6 +40,18 @@
 欄位說明：
 
 - `depth`：這份導讀的深度等級（`SKILL.md`「深度等級」）。只能是 `概覽`、`導讀`、`教學`；不填時 `check` 照 `導讀` 的規則檢查。
+- `rules`：業務規則，顯示在「功能總覽」分頁最上方，在功能卡片之前。`導讀`／`教學` 在寫 `features` **之前**先寫它；`概覽` 不寫。讀者靠它把「規則 → 資料 → 操作 → 程式」串起來：為什麼資料分成這幾張表、某個欄位存來做什麼、為什麼需要這個 API。每條一項：
+  - `id`：`R1`、`R2`…，主線步驟與資料表欄位用它連回來。
+  - `rule`：用業務的話寫一句，不寫類別或方法名。
+  - `why`：為什麼要有這條規則。要能回答「如果沒有這條規則，會出什麼錯」。
+  - `data`：負責記住這件事的欄位，`Table.Column`（例 `CompanySCUser.Status`），一個字串或字串陣列。指到的表與欄位一定要列在 `tables`，否則 `check` 報錯。
+  - `example`（選填）：沿用主線 `exampleCase` 的人物與資料。
+  - `not`（選填，盡量寫）：它不是什麼，擋掉讀者最容易混淆的理解。例：「HMAC 不是憑證登入的驗證步驟」。
+  - `status`（選填）：讀到證據寫 `verified`；推測寫 `inferred`，或讓 `rule` 以「推測：」開頭。
+  - 規則來源依序：SA／規格文件、專案的 `CONTEXT.md`、程式裡的檢查邏輯（驗證、唯一鍵、狀態判斷）。沒有證據的寫「推測：」。
+  - 例：「系統要比對不同帳號是不是同一個身分證字號，又不能把明碼傳給帳號模組 → 傳 HMAC」；`not`：「HMAC 不是憑證登入的驗證步驟」。
+  - 同一個「為什麼」只寫一次，寫在規則。站的 callout 和行註解只寫「見規則 Rn」，再加這段程式自己才有的細節（`station.md`）。
+  - `check`：id 重複或缺 id／`rule`、主線步驟或欄位的 `rule` 指到不存在的規則、`data` 找不到表或欄位時報錯；`導讀`／`教學` 有 `features` 沒有 `rules`、規則缺 `why` 時警告。
 - `features`：「功能總覽」分頁（報告第一個分頁，不放程式）。每個功能一項：`title` 功能名稱、`what` 使用者能做什麼、`why` 為什麼要做、`status` 同站的狀態、`stations` 講這個功能的站 id（指向子站也算涵蓋它的主站）。分頁也顯示 `summary`、`need`、`outOfScope`、`unknowns`。`導讀`／`教學` 沒有 `features` 時 `check` 警告；主站沒被任何功能引用時也警告。
 - `hunks`：可填檔案 id（整檔）、路徑，或 hunk id（`f13#2`）。
 - `parent`：設為某主站 id 時，這站是子站，顯示成 `3-a`、`3-b`。

@@ -83,6 +83,7 @@ code-mentor 只負責 diff 的收集、渲染與覆蓋檢查。講解內容由�
 | 情境與站：`situation`／`purpose`／`did`／`change`／`hunks` | 要 | 要 | 要 |
 | 每個變更檔都被涵蓋（`check` 0 錯誤） | 要 | 要 | 要 |
 | `files[path].summary`：大修改與產生檔 | 要 | 要 | 要 |
+| `rules` 業務規則（`references/plan.md`；主線步驟、資料表欄位連到它） | 不寫 | 要 | 要 |
 | 每站一則 `what` 或 `why` callout | 改動不明顯時才寫 | 需要時 | 需要時 |
 | 行註解 `what`／`how`／`why`，核心邏輯用範圍註解（`to`）＝ core | **不寫** | 要 | 要 |
 | 站的呼叫鏈 `chain`（跨兩個以上檔案的站），寫入的行標 `⇒ 寫入 <表>` | 不寫 | 要 | 要 |
@@ -155,7 +156,7 @@ code-mentor 只負責 diff 的收集、渲染與覆蓋檢查。講解內容由�
 1. `code-mentor collect [選項]`：讀印出的表格（id、狀態、+/−、旗標 gen／large、路徑、hunk 數）。`collect` 已停用 Git 的外部 textconv；二進位檔仍列在清單，不會冒充文字 diff。
 2. 讀本 skill 資料夾的 `references/plan.md`（站的結構、覆蓋、`guide.json` 的骨架欄位）。只讀一次。`collect` 的表格有 migration 或產生檔（旗標 gen）時，同時讀 `references/migration.md`。模組模式同時讀 `references/module.md`。
 3. **先寫規劃。** 只看 `collect` 的表格，把**所有檔案**按情境歸類：核心程式、接線、產生檔、其他變更。馬上把規劃寫進 `guide.json`：`title`、`need`、`depth`、每一站的 `id`／`title`／`hunks`（先填整檔 id，例如 `f13`；順序照 `references/plan.md`「站內順序」），`kinds`（前端／後端／資料模型），以及產生檔與雜訊的 `files[path].summary`／`skip`。每站先只留這三個欄位當骨架。這一步只對「從路徑看不出去向」的檔案用 `show`。
-   同時寫**功能總覽**：`summary`、`features`（每個功能的 `title`／`what`／`why`／`status`／`stations`）、`outOfScope`、`unknowns`。依據是 commit 訊息、MR 說明、`collect` 的表格；入口檔（畫面、Controller、API）看不出功能時才 `show` 它。不要為了這一步讀完整份 diff。功能用使用者看得見的行為描述，不寫類別或方法名。
+   同時寫**功能總覽**：`導讀`／`教學` 先寫 `rules`（業務規則，寫法在 `references/plan.md`），再寫 `summary`、`features`（每個功能的 `title`／`what`／`why`／`status`／`stations`）、`outOfScope`、`unknowns`。依據是 commit 訊息、MR 說明、`collect` 的表格；入口檔（畫面、Controller、API）看不出功能時才 `show` 它。不要為了這一步讀完整份 diff。功能用使用者看得見的行為描述，不寫類別或方法名。
 3.5. **先給使用者確認功能總覽**（`概覽` 等級跳過）：跑 `code-mentor build`，打開 HTML（只有「功能總覽」有內容），在回覆列出功能清單，問「功能有沒有缺或理解錯？確認後我再寫各站的 code 講解」。**停下來等回答**；使用者指出缺漏就先改 `features` 與站的規劃。使用者一開始說「不用確認」「直接寫完」時不停。
 4. **一站一站寫，一次寫完。** 寫第一站之前讀 `references/station.md`（`概覽` 等級不讀）。依站的順序，每一站做完下面三件事才換下一站：
    1. `code-mentor show <fileId|hunkId|path>`：只看這一站的檔案。行號是新檔行號；diff 看不懂時才讀相應原始碼。
