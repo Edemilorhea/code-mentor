@@ -11,7 +11,7 @@
 
 ## 欄位
 
-- `logic`（選填）：「邏輯導讀」分頁，一個 section 講一個核心方法群。不參與覆蓋檢查（覆蓋仍由 stations 負責）。
+- `logic`（選填）：顯示在「邏輯與機制」分頁，排在機制後面，一個 section 講一個核心方法群。不參與覆蓋檢查（覆蓋仍由 stations 負責）。
   - 必填：`id`（不可重複）、`station`（某個情境裡存在的站 id）、`question`、`steps`（至少 1 步）。其他選填：`situation`、`input`、`result`、`handoff`、`failure`。
   - `steps[]`：`title`、`text`，加上與註解相同的 `hunk`／`line`／`to`／`side`／`kind`／`see`。每步必須指到程式；報告右側面板只顯示該步 `line`～`to` 前後 3 行。
   - `check` 用註解的規則驗證每一步；超過 8 步或某步沒有 `text` 會警告。

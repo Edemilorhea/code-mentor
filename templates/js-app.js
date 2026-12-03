@@ -217,17 +217,6 @@ function viewScenario() {
   if (!(G.scenarios || []).some(function (s) { return (s.stations || []).length; })) { var e = document.createElement('p'); e.className = 'empty'; e.textContent = '尚未定義情境站。'; c.appendChild(e); }
   return { node: c, toc: toc };
 }
-function viewMech() {
-  var c = document.createDocumentFragment(), toc = '';
-  if (G.erSvg) {
-    var d = document.createElement('section'); d.className = 'card'; d.id = 'm-er';
-    d.innerHTML = '<div class="prose"><h3>資料表變更（由 migration 推出）</h3></div>' + erBox(G.erSvg) + G.erTables.map(function (t) { return '<div class="prose"><b>' + h(t.name) + '</b> <span class="chip neutral">' + h(t.change) + '</span>' + colTable(t) + '</div>'; }).join('');
-    c.appendChild(d); toc += '<a href="#m-er" data-jump="m-er">資料表變更</a>';
-  }
-  (G.mechanisms || []).forEach(function (m) { c.appendChild(stationCard({ s: m, mech: true })); toc += '<a href="#m-' + h(m.id) + '" data-jump="m-' + h(m.id) + '">' + h(m.title || m.id) + '</a>'; });
-  if (!c.childNodes.length) { var e = document.createElement('p'); e.className = 'empty'; e.textContent = '沒有機制／架構說明。'; c.appendChild(e); }
-  return { node: c, toc: toc };
-}
 // ---- 資料表: the tables the feature reads or writes, changed or not ----
 function dbCols(cols) {
   // four columns so the table fits the reading width: key and null sit under the name and type, state values under the meaning
@@ -262,6 +251,12 @@ function viewTables() {
       + (rest.length ? '<details class="dbrest"><summary>其他 ' + rest.length + ' 個欄位</summary>' + dbCols(rest) + '</details>' : '') + '</div>';
     c.appendChild(d); toc += '<a href="#t-' + h(t.id) + '" data-jump="t-' + h(t.id) + '">' + h(name) + '</a>';
   });
+  // the schema change of this diff, read from the migrations: not the same list as the tables the feature uses above
+  if (G.erSvg) {
+    var mg = document.createElement('section'); mg.className = 'card'; mg.id = 'tables-mig';
+    mg.innerHTML = '<div class="prose"><h3>這次結構變更（由 migration 推出）</h3><p class="meta">和上面「這個功能用到的資料表」不同：這裡只列這次 migration 新增、修改或刪除的表與欄位。</p></div>' + erBox(G.erSvg) + (G.erTables || []).map(function (t) { return '<div class="prose"><b>' + h(t.name) + '</b> <span class="chip neutral">' + h(t.change) + '</span>' + colTable(t) + '</div>'; }).join('');
+    c.appendChild(mg); toc += '<a href="#tables-mig" data-jump="tables-mig">這次結構變更</a>';
+  }
   return { node: c, toc: toc };
 }
 // ---- 功能總覽: what the branch does and why, no code ----
@@ -386,8 +381,16 @@ function viewSpine() {
 }
 var lgOff = null; // detaches the logic tab's scroll/resize listeners when the view is rebuilt
 function viewLogic() {
-  var c = document.createDocumentFragment(), toc = '', secs = G.logic || [], stepEls = [];
-  if (!secs.length) { var e = document.createElement('p'); e.className = 'empty'; e.textContent = '沒有邏輯導讀。'; c.appendChild(e); return { node: c, toc: toc }; }
+  var c = document.createDocumentFragment(), toc = '', secs = G.logic || [], stepEls = [], mechs = G.mechanisms || [];
+  // the mechanisms come first: plain station cards, outside the step scrolling below
+  var both = mechs.length && secs.length;
+  if (both) toc += '<div class="grp">機制</div>';
+  mechs.forEach(function (m) { c.appendChild(stationCard({ s: m, mech: true })); toc += '<a href="#m-' + h(m.id) + '" data-jump="m-' + h(m.id) + '">' + h(m.title || m.id) + '</a>'; });
+  if (!secs.length) {
+    if (!mechs.length) { var e = document.createElement('p'); e.className = 'empty'; e.textContent = '沒有邏輯與機制說明。'; c.appendChild(e); }
+    return { node: c, toc: toc };
+  }
+  if (both) toc += '<div class="grp">邏輯導讀</div>';
   var sc0 = (G.scenarios || [])[0], hd = document.createElement('p'); hd.className = 'meta';
   hd.innerHTML = '跟著情境：' + (G.summary ? inl(G.summary) : h(sc0 ? (sc0.title || sc0.id) : '')); c.appendChild(hd);
   secs.forEach(function (sec) {
@@ -576,7 +579,7 @@ function viewFiles() {
     var flags = (f.generated ? '<span class="flag">產生檔</span>' : '') + (f.large ? '<span class="flag">' + (MOD ? '大檔案' : '大修改') + '</span>' : '') + (!refs.length && !g.skip ? '<span class="flag">未提及</span>' : '') + (g.skip ? '<span class="flag">略過</span>' : '');
     var row = document.createElement('div'); row.className = 'frow';
     row.innerHTML = '<span class="rt" style="--c:' + ROLE_C[roleOf(f)] + '">' + h(roleOf(f)) + '</span><span class="nm">' + (FSORT === 'size' ? h(f.path) : fileName(f)) + '</span>' + (MOD ? '<span class="meta">' + (f.loc || 0) + ' 行</span>' : '<span class="meta">' + h(f.status) + '</span><span class="add">+' + f.additions + '</span><span class="del">−' + f.deletions + '</span><span class="bar" style="width:' + w + 'px"><span style="width:100%"><i class="a" style="width:' + aw + '%"></i><i class="d" style="width:' + (100 - aw) + '%"></i></span></span>') + flags
-      + '<span class="refs">' + refs.map(function (u) { return '<a href="#' + (u.mech ? 'mech' : 'scenario') + '" data-jump="' + (u.mech ? 'm-' : 's-') + h(u.s.id) + '">' + h(u.s.title || u.s.id) + '</a>'; }).join('') + '</span>' + (g.summary ? '<span class="meta" style="flex-basis:100%">' + inl(g.summary) + '</span>' : '');
+      + '<span class="refs">' + refs.map(function (u) { return '<a href="#' + (u.mech ? 'logic' : 'scenario') + '" data-jump="' + (u.mech ? 'm-' : 's-') + h(u.s.id) + '">' + h(u.s.title || u.s.id) + '</a>'; }).join('') + '</span>' + (g.summary ? '<span class="meta" style="flex-basis:100%">' + inl(g.summary) + '</span>' : '');
     wrap.appendChild(row);
     var holder = document.createElement('div'); wrap.appendChild(holder);
     row.addEventListener('click', function (e) { if (e.target.tagName === 'A') return; openFile(wrap, f); });
@@ -722,9 +725,10 @@ var view = null, cur = null;
 var TAB_RE = /^(overview|spine|scenario|files|tables|mech|logic)$/;
 // hash -> tab: a tab name that is not shown falls back to the first shown tab; a section id goes to the tab that holds it
 function tabOf(k) {
+  if (k === 'mech') k = 'logic'; // old links: the mechanisms moved into 邏輯與機制
   if (TABS.indexOf(k) >= 0) return k;
   if (TAB_RE.test(k)) return TABS[0] || 'scenario';
-  var by = [[/^ov-/, 'overview'], [/^r-/, 'overview'], [/^p-/, 'spine'], [/^t-/, 'tables'], [/^m-/, 'mech']];
+  var by = [[/^ov-/, 'overview'], [/^r-/, 'overview'], [/^p-/, 'spine'], [/^t-/, 'tables'], [/^m-/, 'logic']];
   for (var i = 0; i < by.length; i++) if (by[i][0].test(k) && TABS.indexOf(by[i][1]) >= 0) return by[i][1];
   return 'scenario';
 }
@@ -732,7 +736,7 @@ function render() {
   var hs = (location.hash || (HAS_OV ? '#overview' : '#scenario')).slice(1).split('/'), tab = tabOf(hs[0]);
   if (cur !== tab) {
     BLOCKS.length = 0; if (lgOff) lgOff(); closePeek();
-    var v = tab === 'overview' ? viewOverview() : tab === 'spine' ? viewSpine() : tab === 'files' ? viewFiles() : tab === 'tables' ? viewTables() : tab === 'mech' ? viewMech() : tab === 'logic' ? viewLogic() : viewScenario();
+    var v = tab === 'overview' ? viewOverview() : tab === 'spine' ? viewSpine() : tab === 'files' ? viewFiles() : tab === 'tables' ? viewTables() : tab === 'logic' ? viewLogic() : viewScenario();
     var ct = document.getElementById('content'); ct.innerHTML = ''; ct.appendChild(v.node);
     $toc.innerHTML = v.toc; cur = tab; spyOn = null; fitErs();
     Array.prototype.forEach.call(document.querySelectorAll('.tabs a'), function (a) { a.classList.toggle('on', a.dataset.t === tab); });
@@ -777,7 +781,7 @@ document.addEventListener('click', function (e) {
   else if (t.dataset.see) { e.preventDefault(); jumpTo(t.dataset.see); }
   else if (t.dataset.goto) { e.preventDefault(); var gid = t.dataset.goto; if (cur !== 'scenario') location.hash = '#scenario'; setTimeout(function () { scrollToId(gid); }, 0); }
   else if (t.dataset.jump) {
-    var id = t.dataset.jump, want = /^l-/.test(id) ? 'logic' : /^m-/.test(id) ? 'mech' : /^t-/.test(id) ? 'tables' : 'scenario';
+    var id = t.dataset.jump, want = /^l-/.test(id) ? 'logic' : /^m-/.test(id) ? 'logic' : /^t-/.test(id) ? 'tables' : 'scenario';
     if (t.closest('.dg-toc') || t.closest('.refs')) {
       e.preventDefault();
       var tab = cur === 'files' && t.closest('.refs') ? want : cur;

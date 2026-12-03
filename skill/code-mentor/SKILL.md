@@ -28,7 +28,7 @@ allowed-tools: Bash(code-mentor *)
 | 流程第 4 步，寫第一站之前（`概覽` 不讀） | `references/station.md` | 行註解、`chain`、core 與 detail、驗讀 |
 | 流程第 4.5 步；或要畫圖、寫 `mechanisms` | `references/spine.md` | 主線 `spines`、簡圖、`diagramFile`、`mechanisms` |
 | 流程第 4.6 步：所有站寫完之後、`check` 之前（`概覽` 不讀） | `references/tables.md` | 資料表 `tables`、`noTables` |
-| 流程第 5 步（只有 `教學`） | `references/logic.md` | 邏輯導讀 `logic` |
+| 流程第 5 步（只有 `教學`） | `references/logic.md` | 邏輯導讀 `logic`（「邏輯與機制」分頁） |
 | `guide.json` 已存在；或使用者說加深、看不懂 | `references/update.md` | 更新／重做模式、加深、只改一站 |
 | 使用者要即時預覽 | `references/serve.md` | `serve` 的啟動與停止 |
 
@@ -91,7 +91,7 @@ code-mentor 只負責 diff 的收集、渲染與覆蓋檢查。講解內容由�
 | 細部註解 `tier: "detail"`（`references/station.md`「core 與 detail」） | 不寫 | 要，只講作用 | 要，加 `syntax` |
 | `syntax` 註解、`intuition` | 不寫 | 使用者問到才寫 | 要 |
 | `mechanisms`（含 `diagram`） | 不寫 | 不講就看不懂這次修改時才寫 | 每個跨檔的機制都寫；跨檔的**流程**由主線取代，`mechanisms` 只留給狀態圖 |
-| `logic`（邏輯導讀分頁） | 不寫 | 不寫 | 每個含決策、轉換或規則的方法群都寫 |
+| `logic`（「邏輯與機制」分頁的邏輯導讀） | 不寫 | 不寫 | 每個含決策、轉換或規則的方法群都寫 |
 
 - `概覽` 省的是「讀多深」：只要讀到能判斷每個檔案屬於哪一站、那一站做了什麼。不要逐個 hunk 用 `show` 讀完。
 - `概覽` 的站沒有行註解，`check` 不會因此警告。其他等級照樣會警告。

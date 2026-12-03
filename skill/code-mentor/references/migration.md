@@ -5,7 +5,7 @@
 - 產生檔（migration、Designer、ModelSnapshot）要有各檔的 `summary` 與 `explain`：說明它與本次資料模型變更的關係。不要逐行讀或逐行重述數千行的 Designer／Snapshot。
 - 對有實際 schema 行為的 migration，說清楚 `Up`／`Down` 中新增或移除的表、欄位、索引與外鍵，必要時解釋 `nullable`、`maxLength`、`onDelete` 等語法；對快照只講本次差異與用途。
 - 有可確認的對應關係時，從 Entity 設定（Fluent API、屬性、`DbSet`）挑**關鍵行**對照 migration 行，寫在 `files[migration 路徑].mapping`。每筆 `from` = Entity 行、`to` = migration 行、`text` = 對應原因；沒有可靠對應時明說，不能為了每檔都有 mapping 而猜。
-- 工具會自動從 `Up` 推出資料表變更圖，顯示在「機制／架構」分頁。
+- 工具會自動從 `Up` 推出資料表變更圖，顯示在「資料表」分頁最下方的「這次結構變更」。
 
 ## 欄位
 

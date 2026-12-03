@@ -10,7 +10,7 @@
 4. tutor 的以下部分**不適用**，不要照做：
    - guided 模式的「一次一站、等使用者說下一站」：code-mentor 一次產出整份 HTML。
    - 「每輪閱讀預算」（一輪最多 1 張圖、3 段程式）：改用本 skill 的「一站只回答一個問題」。
-   - tutor 的「Optional: HTML walkthrough」與 `explain-with-code-walkthrough`：tutor 的「程式邏輯」內容寫進 `guide.json` 的 `logic`，由 `build` 產生「邏輯導讀」分頁，不另外寫 HTML。
+   - tutor 的「Optional: HTML walkthrough」與 `explain-with-code-walkthrough`：tutor 的「程式邏輯」內容寫進 `guide.json` 的 `logic`，由 `build` 放進「邏輯與機制」分頁，不另外寫 HTML。
    - tutor 的輸出路徑 `$TEMP/opencode/walkthrough/`：輸出一律在 `collect` 回報的工作資料夾。
 5. 兩邊衝突時：**格式、覆蓋、輸出位置聽 code-mentor；內容怎麼講聽 tutor。**
 6. 把 tutor 的結果對應到 `guide.json`：情境句 → `situation`／`purpose`／`did`；逐段講解 → 帶 `step` 與 `to` 的 notes；需要先懂的機制 → 子站或 `mechanisms`。`教學` 等級時，核心方法的程式邏輯另外寫進 `logic`：「為了什麼」情境句 → `situation`；輸入／前置狀態 → `input`；逐段講解 → `steps`；結果 → `result`；交給誰 → `handoff`；失敗或下游影響 → `failure`。
