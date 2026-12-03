@@ -260,9 +260,9 @@ function viewTables() {
   return { node: c, toc: toc };
 }
 // ---- 功能總覽: what the branch does and why, no code ----
-var RULES = G.rules || [];
-var HAS_OV = (G.features || []).length > 0 || RULES.length > 0;
-function ruleRef(id) { for (var i = 0; i < RULES.length; i++) if (RULES[i].id === id) return RULES[i]; return null; }
+var BIZ_RULES = G.rules || [];
+var HAS_OV = (G.features || []).length > 0 || BIZ_RULES.length > 0;
+function ruleRef(id) { for (var i = 0; i < BIZ_RULES.length; i++) if (BIZ_RULES[i].id === id) return BIZ_RULES[i]; return null; }
 function idList(v) { return v == null || v === '' ? [] : [].concat(v); }
 // "為了／服務規則" links from a spine step or a column back to the rule it serves
 function ruleLinks(v, label, cls) {
@@ -279,7 +279,7 @@ function dataTable(s) {
 }
 function rulesCard() {
   var d = document.createElement('section'); d.className = 'card rules'; d.id = 'ov-rules';
-  d.innerHTML = '<div class="prose"><h3>業務規則</h3><p class="meta">先讀規則：下面的功能、主線、資料表都是為了做到這幾件事。</p>' + RULES.map(function (r) {
+  d.innerHTML = '<div class="prose"><h3>業務規則</h3><p class="meta">先讀規則：下面的功能、主線、資料表都是為了做到這幾件事。</p>' + BIZ_RULES.map(function (r) {
     var st = r.status === 'verified' ? ['done', '已驗證'] : r.status === 'inferred' ? ['unverified', '推測'] : null;
     var data = idList(r.data).map(function (x) { var t = dataTable(x); return t ? '<a href="#tables" data-go="t-' + h(t.id) + '" title="看資料表"><code>' + h(x) + '</code></a>' : '<code>' + h(x) + '</code>'; }).join('　');
     return '<div class="rule" id="r-' + h(r.id) + '"><h4><span class="rid">' + h(r.id) + '</span>' + inl(r.rule || '') + (st ? '<span class="chip ' + st[0] + '">' + st[1] + '</span>' : '') + '</h4><div class="three">'
@@ -298,9 +298,9 @@ function stationRef(id) {
 function viewOverview() {
   var c = document.createDocumentFragment(), toc = '';
   // the business rules come first: features, spines and tables all serve them
-  if (RULES.length) {
+  if (BIZ_RULES.length) {
     c.appendChild(rulesCard());
-    toc += '<div class="grp">業務規則</div>' + RULES.map(function (r) { return '<a href="#r-' + h(r.id) + '" data-jump="r-' + h(r.id) + '">' + h(r.id) + '. ' + h(r.rule || '') + '</a>'; }).join('');
+    toc += '<div class="grp">業務規則</div>' + BIZ_RULES.map(function (r) { return '<a href="#r-' + h(r.id) + '" data-jump="r-' + h(r.id) + '">' + h(r.id) + '. ' + h(r.rule || '') + '</a>'; }).join('');
   }
   if ((G.features || []).length) toc += '<div class="grp">功能</div>';
   var top = document.createElement('section'); top.className = 'card'; top.id = 'ov-top';
