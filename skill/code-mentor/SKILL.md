@@ -100,7 +100,7 @@ code-mentor 只負責 diff 的收集、渲染與覆蓋檢查。講解內容由�
 
 ## 準備
 
-- 在 OpenCode 裡且有 `code_mentor` 工具（`collect`、`show`、`check`、`build`）時，**一律用工具**，不要用 shell 跑 CLI。以下說的 `code-mentor collect` 等指令，在工具模式下對應同名工具，參數名稱相同（`--no-worktree` → `noWorktree`、`--include-ignored` → `includeIgnored`、`--keep-cr` → `keepCr`、`--module` → `module`、`--at` → `at`、`--module-mr` → `moduleMr`）。
+- 在 OpenCode 裡且有 `code_mentor` 工具（`collect`、`show`、`check`、`build`）時，**一律用工具**，不要用 shell 跑 CLI。以下說的 `code-mentor collect` 等指令，在工具模式下對應同名工具，參數名稱相同（`--no-worktree` → `noWorktree`、`--include-ignored` → `includeIgnored`、`--keep-cr` → `keepCr`、`--module` → `module`、`--at` → `at`、`--module-mr` → `moduleMr`、`--draft` → `draft`）。
 - 沒有工具時，先試 `code-mentor help`。找不到指令時用 `npx -y @edemilorhea/code-mentor <子指令>`，或 `npm i -g @edemilorhea/code-mentor`。
 - 套件還沒發佈時：`npm i -g <套件資料夾路徑>`。
 - 產出位置：`.code-mentor/output/docs/<來源>-<hash>/`，每個分支／MR／range 一個資料夾，裡面有 `diff.json`、`guide.json`、`index.html`、`guide.md`、`diagrams/`（`.code-mentor/` 會自動被 git 忽略）。
@@ -157,7 +157,11 @@ code-mentor 只負責 diff 的收集、渲染與覆蓋檢查。講解內容由�
 2. 讀本 skill 資料夾的 `references/plan.md`（站的結構、覆蓋、`guide.json` 的骨架欄位）。只讀一次。`collect` 的表格有 migration 或產生檔（旗標 gen）時，同時讀 `references/migration.md`。模組模式同時讀 `references/module.md`。
 3. **先寫規劃。** 只看 `collect` 的表格，把**所有檔案**按情境歸類：核心程式、接線、產生檔、其他變更。馬上把規劃寫進 `guide.json`：`title`、`need`、`depth`、每一站的 `id`／`title`／`hunks`（先填整檔 id，例如 `f13`；順序照 `references/plan.md`「站內順序」），`kinds`（前端／後端／資料模型），以及產生檔與雜訊的 `files[path].summary`／`skip`。每站先只留這三個欄位當骨架。這一步只對「從路徑看不出去向」的檔案用 `show`。
    同時寫**功能總覽**：`導讀`／`教學` 先寫 `rules`（業務規則，寫法在 `references/plan.md`），再寫 `summary`、`features`（每個功能的 `title`／`what`／`why`／`status`／`stations`）、`outOfScope`、`unknowns`。依據是 commit 訊息、MR 說明、`collect` 的表格；入口檔（畫面、Controller、API）看不出功能時才 `show` 它。不要為了這一步讀完整份 diff。功能用使用者看得見的行為描述，不寫類別或方法名。
-3.5. **先給使用者確認功能總覽**（`概覽` 等級跳過）：跑 `code-mentor build`，打開 HTML（只有「功能總覽」有內容），在回覆列出功能清單，問「功能有沒有缺或理解錯？確認後我再寫各站的 code 講解」。**停下來等回答**；使用者指出缺漏就先改 `features` 與站的規劃。使用者一開始說「不用確認」「直接寫完」時不停。
+3.5. **先給使用者確認功能總覽**（`概覽` 等級跳過）：跑 `code-mentor build --draft`（工具模式 `draft: true`），打開 HTML（只有「功能總覽」有內容，頂端標「草稿」），在回覆列出功能清單，問「功能有沒有缺或理解錯？確認後我再寫各站的 code 講解」。**停下來等回答**。這個確認**整份報告只問一次**：
+   - 使用者指出缺漏或錯誤：先改 `features` 與站的規劃，然後直接寫第 4 步，不再問第二次。
+   - 使用者的下一則訊息**沒有反對功能清單**（說好、說別的事、要你修報告畫面、開瀏覽器…）：算確認，接著寫第 4 步。不要因為他沒直接回答就繼續等。
+   - 使用者一開始說「不用確認」「直接寫完」時不停。
+   草稿只是預覽。`導讀`／`教學` 等級還有站沒寫時，不加 `--draft` 的 `build` 會失敗：寫完所有站才算完成，不要把草稿當成品交給使用者。
 4. **一站一站寫，一次寫完。** 寫第一站之前讀 `references/station.md`（`概覽` 等級不讀）。依站的順序，每一站做完下面三件事才換下一站：
    1. `code-mentor show <fileId|hunkId|path>`：只看這一站的檔案。行號是新檔行號；diff 看不懂時才讀相應原始碼。
    2. 依 `references/station.md` 的規則把這一站**一次寫完**：`situation`／`purpose`／`did`／`change`、`chain`、callout、core 註解與 detail 註解（核心檔的 `hunks` 改成 hunk id）。寫哪些欄位照「每一級寫什麼」。篇幅按變更的影響分配，不按 hunk 數平均分配。不要先寫 core、之後再回頭補 detail：回頭補要重讀 diff 與 `guide.json`。
@@ -166,7 +170,7 @@ code-mentor 只負責 diff 的收集、渲染與覆蓋檢查。講解內容由�
 4.6. `導讀`／`教學` 等級：讀 `references/tables.md`，從站的呼叫鏈追到 `DbContext`，把功能讀寫的每張表寫進 `tables`（有 `*ModelSnapshot.cs` 時用 `from`）；確定不讀寫資料表時填 `noTables`。
 5. 只有 `教學` 等級：讀 `references/logic.md`，挑出含決策、轉換或規則的核心方法，填 `logic`。一次寫一個 section，寫完就存檔。沒有這類方法（純接線、設定）時可以不填。
 6. `code-mentor check`：修到 0 個錯誤；它只檢查格式與覆蓋，不代表講解內容正確。抽查主要情境、產生檔說明與行註解，刪除套版或沒有證據的說法。中途想知道還有哪些檔案沒涵蓋，也跑 `check`，不要為此重讀 `guide.json`。
-7. `code-mentor build`：在工作資料夾產生 `index.html` 與 `guide.md`（覆蓋上一次的）。
+7. `code-mentor build`（不加 `--draft`）：在工作資料夾產生 `index.html` 與 `guide.md`（覆蓋上一次的）。
 8. 告訴使用者 HTML 路徑並開啟它（Windows `start`、macOS `open`、Linux `xdg-open`）。
 
 **對話被壓縮、要重新載入本 skill 時**（只剩「skill 已載入」的摘要）：重新載入後先跑 `check`，從第一個還沒有註解的站接著寫。已寫完的站不要再 `show`，也不要讀整份 `guide.json`。`references/` 的內容也會一起被移出對話：只重讀目前這一步對應的那一份。

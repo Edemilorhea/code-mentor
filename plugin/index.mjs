@@ -78,8 +78,8 @@ export default {
         obj({ dir: dirArg }), i => runCheck(dir, i.dir));
 
       add('build', '先 check，通過後在工作資料夾產生單檔離線 index.html 與 guide.md 並回傳路徑。',
-        obj({ dir: dirArg, out: str('輸出目錄（預設就是工作資料夾）'), force: bool('check 有錯誤時仍強制 build') }),
-        i => runBuild({ ...(i.dir ? { dir: String(i.dir) } : {}), ...(i.out ? { out: String(i.out) } : {}), force: !!i.force }, dir));
+        obj({ dir: dirArg, out: str('輸出目錄（預設就是工作資料夾）'), draft: bool('草稿：還沒寫的站不算錯誤，報告頂端標「草稿」；只在流程第 3.5 步確認功能總覽時用'), force: bool('check 有錯誤時仍強制 build') }),
+        i => runBuild({ ...(i.dir ? { dir: String(i.dir) } : {}), ...(i.out ? { out: String(i.out) } : {}), draft: !!i.draft, force: !!i.force }, dir));
     });
 
     const commands = await ctx.command.transform(editor => {

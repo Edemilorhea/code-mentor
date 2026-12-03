@@ -58,7 +58,7 @@ function head() {
   var mr = SRC.mr, what = SRC.mode === 'mr' ? 'MR !' + mr.iid : SRC.mode === 'range' ? D.target : D.target;
   var depth = G.depth || '導讀', dinfo = (G.depthInfo || {})[depth] || '';
   var scope = MOD ? '模組' : 'Diff', sinfo = MOD ? '範圍：模組，讀模組目前的完整檔案' : '範圍：Diff，讀這次的修改';
-  var s = '<header class="top prose"><div class="eyebrow">Code Mentor</div><h1>' + h(G.title || (mr && mr.title) || 'Code Mentor') + '</h1>';
+  var s = (G.draft ? '<div class="draft-bar" role="status">草稿：' + h(G.draft) + ' 站還沒寫，這不是完成的報告</div>' : '') + '<header class="top prose"><div class="eyebrow">Code Mentor</div><h1>' + h(G.title || (mr && mr.title) || 'Code Mentor') + '</h1>';
   if (MOD) {
     s += '<div class="meta">模組 ' + (SRC.paths || []).map(function (p) { return '<code>' + h(p) + '</code>'; }).join('、') + '（版本 ' + (SRC.at ? '<code>' + h(SRC.at) + '</code>' : '工作目錄') + '）　分支 <code>' + h(D.branch) + '</code>　' + h(D.date) + (D.uncommitted ? '　含未 commit 變更' : '') + '</div>';
     (SRC.mrs || []).forEach(function (m) { s += '<div class="meta">MR !' + h(m.iid) + ' ' + (m.url ? '<a href="' + h(m.url) + '">' + h(m.title || ('!' + m.iid)) + '</a>' : h(m.title || '')) + (m.author ? '　作者 ' + h(m.author) : '') + '</div>'; });
@@ -70,7 +70,7 @@ function head() {
   s += '<div class="keyline"><span><b>' + files.length + '</b> 個檔案</span>' + (MOD ? '<span><b>' + loc + '</b> 行</span>' : '<span class="add">+' + adds + '</span><span class="del">−' + dels + '</span>') + (G.intent ? '<span>意圖：' + h(G.intent) + '</span>' : '') + ((D.ignored || []).length ? '<span title="' + h(D.ignored.join('\n')) + '">已排除 ' + D.ignored.length + ' 個 .gitignore 檔案</span>' : '') + '</div>';
   if ((D.commits || []).length) s += '<details class="commits"><summary>' + D.commits.length + ' 個 commit</summary><ul>' + D.commits.map(function (c) { return '<li><code>' + h(c.hash) + '</code> ' + h(c.subject) + '</li>'; }).join('') + '</ul></details>';
   s += '</header>';
-  s += '<div class="tabbar"><nav class="tabs">' + TABS_HTML + '</nav><span class="depth-badge" data-depth="' + h(depth) + '" title="' + h(sinfo + '\n深度：' + depth + (dinfo ? '，' + dinfo : '')) + '">' + h(scope + ':' + depth) + '</span></div><div class="content" id="content"></div>';
+  s += '<div class="tabbar"><nav class="tabs">' + TABS_HTML + '</nav><span class="depth-badge" data-depth="' + h(depth) + '" title="' + h(sinfo + '\n深度：' + depth + (dinfo ? '，' + dinfo : '')) + '">' + h(scope + ':' + depth + (G.draft ? '（草稿）' : '')) + '</span></div><div class="content" id="content"></div>';
   return s;
 }
 // ---- display settings panel (button at the bottom of the sidebar) ----

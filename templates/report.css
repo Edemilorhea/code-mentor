@@ -157,6 +157,7 @@ details.commits{font-size:var(--fs-sm);margin:8px 0;color:var(--muted)}
 .tabbar{display:flex;align-items:center;gap:12px}
 .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
 /* depth of this report (概覽/導讀/教學): the text always names the depth, colour only helps */
+.draft-bar{padding:8px 16px;text-align:center;font:600 calc(13.5px*var(--ui))/1.4 var(--font-sans);background:var(--warn-bg);color:var(--warn);border-bottom:1px solid var(--warn)}
 .depth-badge{margin-left:auto;flex:none;padding:4px 10px;border-radius:99px;font:600 calc(12.5px*var(--ui))/1.2 var(--font-sans);white-space:nowrap;cursor:help;border:1px solid var(--line-strong);background:var(--sunken);color:var(--fg)}
 .depth-badge[data-depth=導讀]{background:var(--accent-soft);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 35%,transparent)}
 .depth-badge[data-depth=教學]{background:var(--accent-fill);color:var(--on-accent);border-color:var(--accent-fill)}

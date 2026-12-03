@@ -14,7 +14,8 @@ const USAGE = `code-mentor — 把 git diff 或一個模組的完整程式，轉
                                          （模組模式：讀模組目前的完整檔案；不可與 --mr、--range、--base 並用）
   code-mentor show <fileId|hunkId|path> [--dir <dir>]
   code-mentor check [--dir <dir>]
-  code-mentor build [--dir <dir>] [--out <dir>] [--force]
+  code-mentor build [--dir <dir>] [--out <dir>] [--draft] [--force]
+                                         （--draft：還沒寫的站不算錯誤，報告頂端標「草稿」；給確認功能總覽用）
   code-mentor serve [--dir <dir>] [--port <n>] [--out <dir>]   （本機預覽，guide.json 存檔就自動更新）
   code-mentor setup [--target opencode,claude,codex | --all] [--project]
                                          （選擇要裝到哪些 AI 工具；不帶參數時會詢問）
@@ -31,7 +32,7 @@ const USAGE = `code-mentor — 把 git diff 或一個模組的完整程式，轉
 show／check／build／serve 沒給 --dir 時，用最近一次 collect 的那一份（.code-mentor/current）。
 --out：build／serve 把 index.html、guide.md 輸出到別的資料夾，不覆蓋原報告。`;
 
-const BOOL = new Set(['no-worktree', 'keep-cr', 'include-ignored', 'force', 'project', 'new', 'all']);
+const BOOL = new Set(['no-worktree', 'keep-cr', 'include-ignored', 'force', 'draft', 'project', 'new', 'all']);
 function parseArgs(argv) {
   const pos = [], opts = {};
   for (let i = 0; i < argv.length; i++) {
