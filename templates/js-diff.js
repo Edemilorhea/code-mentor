@@ -2,7 +2,7 @@
 function lsGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage may be blocked */ } }
 // tb: floating toolbar labels, 'full' text or 'compact' symbols
-var VIEW = { mode: lsGet('dg.mode', 'inline') === 'sbs' ? 'sbs' : 'inline', full: false, hideFmt: lsGet('dg.hidefmt', '') === '1', tb: lsGet('dg.tb', '') === 'compact' ? 'compact' : 'full' };
+var VIEW = { mode: lsGet('dg.mode', 'inline') === 'sbs' ? 'sbs' : 'inline', full: lsGet('dg.full', '') === '1', hideFmt: lsGet('dg.hidefmt', '') === '1', tb: lsGet('dg.tb', '') === 'compact' ? 'compact' : 'full' };
 (function () {
   var w = parseFloat(lsGet('dg.w', '')), s = parseFloat(lsGet('dg.split', ''));
   if (w >= 640) document.documentElement.style.setProperty('--diff-width', w + 'px');
@@ -465,7 +465,7 @@ function setGlobalMode(m) {
 }
 // Global focus/full: clears per-block overrides; re-renders open blocks lazily as they scroll into view.
 function setGlobalFull(v) {
-  VIEW.full = v;
+  VIEW.full = v; lsSet('dg.full', v ? '1' : '');
   BLOCKS.forEach(function (b) {
     b._fv = null; b._unfold = {}; b.querySelector('.fv').textContent = fvLabel(b);
     if (b.isConnected && b.dataset.open === '1' && b.dataset.done === '1') { b.dataset.done = '0'; if (io) io.observe(b); else fillBlock(b, true); }
