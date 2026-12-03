@@ -552,23 +552,58 @@ var KEYSET = lsGet('dg.keys', '') === 'vim' ? 'vim' : 'std', setKeys = function 
     });
     return best;
   }
-  // nearest gap/fold row above (dir<0) or below (dir>0) the center line that still has something to expand
+  // The hunk that x, u, d and c act on: the one chosen with ] / [ / x while it is still on screen,
+  // else the hunk header nearest above the reading line, else the first one. Null when the card has no hunk headers.
+  function targetHunk(b) {
+    var bs = b.querySelectorAll('button[data-hunk-toggle]'); if (!bs.length) return null;
+    for (var i = 0; i < bs.length; i++) if (bs[i].dataset.hunkToggle === b._selectedHunk) {
+      var end = bs[i + 1] ? bs[i + 1].getBoundingClientRect().top : b.getBoundingClientRect().bottom;
+      if (bs[i].getBoundingClientRect().top < window.innerHeight && end > 0) return bs[i];
+    }
+    var y = midY(), btn = bs[0];
+    for (var j = 0; j < bs.length; j++) if (bs[j].getBoundingClientRect().top <= y) btn = bs[j];
+    return btn;
+  }
+  // Gap rows of the target hunk, plus the reading line inside it. The hunk owns its own skipped lines (data-fold /
+  // data-refold) and the two between-hunk gaps around it (data-gap j above, j+1 below), so the lines between two
+  // hunks belong to both neighbours: u on the lower one and d on the upper one open that gap from their own side.
+  // Without hunk headers: the whole card.
+  function hunkGaps(b) {
+    var t = targetHunk(b), all = b.querySelectorAll('tr.h, tr.gap'), out = [], top = null, bot = null;
+    if (!t) { out = [].filter.call(all, function (r) { return r.classList.contains('gap'); }); return { rows: out, y: midY() }; }
+    var heads = [].filter.call(all, function (r) { return r.classList.contains('h'); }), head = t.closest('tr'), j = heads.indexOf(head), n = -1;
+    for (var i = 0; i < all.length; i++) {
+      var r = all[i];
+      if (r.classList.contains('h')) { n++; continue; }
+      var g = r.querySelector('[data-gap]');
+      if (g ? +g.dataset.gap === j || +g.dataset.gap === j + 1 : Math.max(n, 0) === j) out.push(r);
+    }
+    top = Math.min((out[0] || head).getBoundingClientRect().top, head.getBoundingClientRect().top);
+    bot = heads[j + 1] ? heads[j + 1].getBoundingClientRect().top : b.getBoundingClientRect().bottom;
+    // the center line while it falls inside the hunk; else the middle of the hunk's visible part (a short hunk
+    // seen whole has its top gap above that line and its bottom gap below it)
+    var y = midY();
+    if (y < top || y > bot) y = (Math.max(top, 0) + Math.min(bot, window.innerHeight)) / 2;
+    return { rows: out, y: y };
+  }
+  // in the target hunk: the fold nearest above (dir<0) or below (dir>0) the reading line; none on that side: nothing
+  // (d on the last hunk must not open lines above it)
   function gapRow(b, dir) {
     if (!b || b.dataset.open !== '1') return null;
-    var y = midY(), rows = b.querySelectorAll('tr.gap'), hit = null;
+    var hg = hunkGaps(b), y = hg.y, rows = hg.rows.filter(function (r) { return r.querySelector('button[data-fold],button[data-act=all]'); }), hit = null;
+    if (!rows.length) return null;
     for (var i = 0; i < rows.length; i++) {
-      if (!rows[i].querySelector('button[data-fold],button[data-act=all]')) continue;
       var r = rows[i].getBoundingClientRect(), c = r.top + r.height / 2;
       if (dir < 0 && c < y) hit = rows[i];
       if (dir > 0 && c >= y) return rows[i];
     }
     return hit;
   }
-  // nearest row (to the center line) that can fold something back
+  // in the target hunk: the row nearest the center line that can fold something back
   var UN = 'button[data-act=undown],button[data-act=unup],button[data-refold]';
   function unRow(b) {
     if (!b || b.dataset.open !== '1') return null;
-    var y = midY(), rows = b.querySelectorAll('tr.gap'), best = null, bd = Infinity;
+    var hg = hunkGaps(b), y = hg.y, rows = hg.rows, best = null, bd = Infinity;
     for (var i = 0; i < rows.length; i++) {
       if (!rows[i].querySelector(UN)) continue;
       var r = rows[i].getBoundingClientRect(), d = Math.abs(r.top + r.height / 2 - y);
@@ -687,14 +722,17 @@ var KEYSET = lsGet('dg.keys', '') === 'vim' ? 'vim' : 'std', setKeys = function 
     if (!hs.length) return;
     hs.sort(function (x, y) { return x.bt.compareDocumentPosition(y.bt) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1; });
     var bar = document.querySelector('.tabbar');
-    var top = scroller ? scroller.getBoundingClientRect().top + 8 : (bar ? bar.getBoundingClientRect().bottom : 0) + 8;
+    // the tab bar is sticky: use its stuck height, since at the page top it still sits lower than where it ends up
+    var top = scroller ? scroller.getBoundingClientRect().top + 8 : (bar ? bar.offsetHeight : 0) + 8;
     var owner = pb || pinned || cur, i = -1, next;
     if (owner && owner._selectedHunk) for (var k = 0; k < hs.length; k++) if (hs[k].b === owner && hs[k].bt.dataset.hunkToggle === owner._selectedHunk && onScreen(owner)) i = k;
     if (i < 0) { // nothing chosen yet: the first header below / last header above the reading line
       for (var m = 0; m < hs.length; m++) { var t = hs[m].bt.getBoundingClientRect().top; if (dir > 0 ? t > top + 1 : t < top - 1) { next = hs[m]; if (dir > 0) break; } }
     } else next = hs[i + dir];
     if (!next) return;
-    var dy = next.bt.getBoundingClientRect().top - top;
+    // land a quarter of the visible area below the bar, not flush under it, so the eyes need not move to the top edge
+    var view = scroller ? scroller.clientHeight : window.innerHeight - top;
+    var dy = next.bt.getBoundingClientRect().top - (top + Math.round(view * 0.25));
     if (scroller) scroller.scrollTop += dy; else window.scrollBy(0, dy);
     next.b._selectedHunk = next.bt.dataset.hunkToggle;
     next.b.querySelectorAll('tr.selected').forEach(function (r) { r.classList.remove('selected'); });
@@ -706,10 +744,7 @@ var KEYSET = lsGet('dg.keys', '') === 'vim' ? 'vim' : 'std', setKeys = function 
   // x: fold or unfold one hunk of the current card: the one last toggled, else the hunk header nearest above the reading line
   function toggleHunk() {
     if (!cur || cur.dataset.open !== '1') return;
-    var bs = cur.querySelectorAll('button[data-hunk-toggle]'); if (!bs.length) return;
-    var btn = null, y = midY();
-    for (var i = 0; i < bs.length; i++) if (bs[i].dataset.hunkToggle === cur._selectedHunk) btn = bs[i];
-    if (!btn) { btn = bs[0]; for (var j = 0; j < bs.length; j++) if (bs[j].getBoundingClientRect().top <= y) btn = bs[j]; }
+    var btn = targetHunk(cur); if (!btn) return;
     var id = btn.dataset.hunkToggle, b0 = cur;
     if (!b0.closest('.dg-peek')) pinned = b0;
     btn.click();

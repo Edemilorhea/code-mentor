@@ -6,7 +6,7 @@ import { serve } from '../lib/serve.mjs';
 import { promptHelp } from '../lib/prompt-help.mjs';
 
 function emit(r) { console.log(r.text); if (!r.ok) process.exitCode = 1; }
-const USAGE = `code-mentor — 把 git diff 轉成情境導向的 code 導讀
+const USAGE = `code-mentor — 把 git diff 或一個模組的完整程式，轉成情境導向的 code 導讀
 
 用法：
   code-mentor collect [--base <ref>] [--range <a..b>] [--mr <iid> [--remote origin] [--target <branch>]] [--no-worktree] [--keep-cr] [--include-ignored] [--new]
@@ -16,17 +16,20 @@ const USAGE = `code-mentor — 把 git diff 轉成情境導向的 code 導讀
   code-mentor check [--dir <dir>]
   code-mentor build [--dir <dir>] [--out <dir>] [--force]
   code-mentor serve [--dir <dir>] [--port <n>] [--out <dir>]   （本機預覽，guide.json 存檔就自動更新）
-
-產出位置：.code-mentor/output/docs/<分支名>-<hash>/，每個分支／MR／range 一個資料夾。
-同一個來源再跑 collect 會沿用並覆蓋；加 --new 才另開 -2、-3 副本。
-show／check／build／serve 預設用最近一次 collect 的資料夾，--dir 可指定。
   code-mentor setup [--target opencode,claude,codex | --all] [--project]
                                          （選擇要裝到哪些 AI 工具；不帶參數時會詢問）
   code-mentor skill install [--project]  （只裝 OpenCode／Codex 共用的 skill）
   code-mentor skill path
   code-mentor agent install [--project]  （OpenCode agent）
   code-mentor agent path
-  code-mentor help`;
+  code-mentor help
+
+產出位置：.code-mentor/output/docs/<來源>-<hash>/，每個分支／MR／range／模組一個資料夾，就是一份報告。
+同一個來源再跑 collect 會沿用並覆蓋；加 --new 才另開 -2、-3 副本。
+--dir：一份報告的資料夾路徑（裝著 guide.json、diff.json 的那層），相對於目前目錄或絕對路徑皆可，
+       例如 --dir .code-mentor/output/docs/feature-xxx-a1b2c3。
+show／check／build／serve 沒給 --dir 時，用最近一次 collect 的那一份（.code-mentor/current）。
+--out：build／serve 把 index.html、guide.md 輸出到別的資料夾，不覆蓋原報告。`;
 
 const BOOL = new Set(['no-worktree', 'keep-cr', 'include-ignored', 'force', 'project', 'new', 'all']);
 function parseArgs(argv) {
