@@ -801,15 +801,29 @@ function render() {
     var fs = document.getElementById('fsort'); if (fs) { fs.value = FSORT; fs.onchange = function () { FSORT = fs.value; lsSet('dg.fsort', FSORT); cur = null; render(); }; }
   }
   if (tab === 'files' && hs[1]) doJump(hs[1], hs[2], hs[3]);
-  else if (!hs[1] && hs[0] && !TAB_RE.test(hs[0])) { var el = document.getElementById(hs[0]); if (el) el.scrollIntoView(); }
+  else if (!hs[1] && hs[0] && !TAB_RE.test(hs[0])) { var el = document.getElementById(hs[0]); if (el) land(el); }
   spySoon();
+}
+// Land a section just below the sticky tab bar. scrollIntoView alone put the heading under the bar, and diagrams
+// that resize and blocks that fill in after a tab switch moved it again; so the position is re-checked for ~1.2 s
+// and corrected, until the reader scrolls or presses a key.
+var landTok = 0;
+['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(function (ev) { window.addEventListener(ev, function () { landTok++; }, { passive: true }); });
+function land(el) {
+  var tok = ++landTok, n = 0;
+  var off = function () { var tb = document.querySelector('.tabbar'); return el.getBoundingClientRect().top - (tb ? tb.getBoundingClientRect().bottom : 0) - 16; };
+  var go = function () { var d = off(); if (Math.abs(d) > 2) window.scrollTo(0, Math.max(0, window.scrollY + d)); };
+  go();
+  (function again() { setTimeout(function () { if (tok !== landTok || !el.isConnected) return; go(); if (++n < 10) again(); }, 120); })();
 }
 // a station hidden by the current layer: switch to 整體, then scroll
 function scrollToId(id) {
   var el = document.getElementById(id);
   if (!el && showAll()) el = document.getElementById(id);
-  if (el) el.scrollIntoView();
+  if (el) land(el);
 }
+// switch tab now (not on the later hashchange) and land on the section
+function goTo(tab, id) { if (cur !== tab) { location.hash = '#' + tab; render(); } scrollToId(id); }
 // Global collapse / expand. Expand confirms first and renders lazily (viewport observer).
 function toggleAll(open) {
   var targets = cur === 'files'
@@ -833,18 +847,17 @@ document.addEventListener('click', function (e) {
   var t = e.target.closest ? e.target.closest('[data-see],[data-jump],[data-goto],[data-gosp],[data-go],[data-all],[data-peek],[data-raw]') : null; if (!t) return;
   if (t.dataset.raw) { var er = t.parentNode, raw = er.classList.toggle('raw'); t.textContent = raw ? '縮小顯示' : '原始大小'; }
   else if (t.dataset.peek) peekFile(t.dataset.peek);
-  else if (t.dataset.gosp) { e.preventDefault(); var pid = t.dataset.gosp; if (cur !== 'spine') location.hash = '#spine'; setTimeout(function () { var el = document.getElementById(pid); if (el) el.scrollIntoView(); }, 0); }
-  else if (t.dataset.go) { e.preventDefault(); var go = t.dataset.go, gt = tabOf(go); if (cur !== gt) location.hash = '#' + gt; setTimeout(function () { scrollToId(go); }, 0); }
+  else if (t.dataset.gosp) { e.preventDefault(); goTo('spine', t.dataset.gosp); }
+  else if (t.dataset.go) { e.preventDefault(); goTo(tabOf(t.dataset.go), t.dataset.go); }
   else if (t.dataset.all) { setPanel(false); toggleAll(t.dataset.all === 'open'); }
   else if (t.dataset.see) { e.preventDefault(); jumpTo(t.dataset.see); }
-  else if (t.dataset.goto) { e.preventDefault(); var gid = t.dataset.goto; if (cur !== 'scenario') location.hash = '#scenario'; setTimeout(function () { scrollToId(gid); }, 0); }
+  else if (t.dataset.goto) { e.preventDefault(); goTo('scenario', t.dataset.goto); }
   else if (t.dataset.jump) {
     var id = t.dataset.jump, want = /^l-/.test(id) ? 'logic' : /^m-/.test(id) ? 'logic' : /^t-/.test(id) ? 'tables' : 'scenario';
     if (t.closest('.dg-toc') || t.closest('.refs')) {
       e.preventDefault();
       var tab = cur === 'files' && t.closest('.refs') ? want : cur;
-      if (tab !== cur) { location.hash = '#' + tab; setTimeout(function () { scrollToId(id); }, 0); }
-      else scrollToId(id);
+      goTo(tab, id);
     }
   }
 });
