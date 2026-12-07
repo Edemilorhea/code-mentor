@@ -59,8 +59,27 @@
 - `parent`：設為某主站 id 時，這站是子站，顯示成 `3-a`、`3-b`。
 - 文字欄位支援 markdown-lite：`` `code` ``、`**粗體**`、空行分段、`- ` 清單、`[文字](diagrams/…)` 連結（開新分頁）。工具會跳脫 HTML。連結只接受 `diagrams/` 開頭的相對路徑，其他寫法（`http:`、`../`、絕對路徑）照原文顯示；連到的檔案不存在時 `check` 報錯。
 - 報告上方的下拉選單有四種檢視：整體（全部檔案、只顯示 core）、前端、後端、資料模型（只顯示那一類檔案，core 加 detail）。資料模型檔另依副檔名歸邊：`ts`／`tsx`／`js`／`vue` 也出現在「前端」，其他也出現在「後端」。
-- 「依檔案」分頁把檔案分成 前端／後端／資料模型／其他（舊名 `資料庫` 仍可用，等於 `資料模型`）。工具認得的資料模型：`*.model.ts`／`*.schema.ts`／`*.types.ts`、`models/`／`dtos/`／`entities/` 目錄、`*Dto.cs`／`*Views.cs`／`*Entity.cs`、`Configurations/*Configuration.cs`、migration／ModelSnapshot／DbContext／SQL。其他命名的 Entity、enum、interface 要用 `kinds` 或 `files[path].kind` 指定。優先順序：`files[path].kind` > `kinds`（glob，`**` 跨目錄、`*` 單層）> 工具依副檔名與路徑猜。工具只看副檔名，分不出 Node／monorepo 的 `.js`／`.ts`。專案的 `.js`／`.ts` 同時有前後端時（看 `package.json` 依賴：`express`、`@nestjs/*`、`fastify` 是後端，`react`、`vue`、`@angular/*` 是前端；也看目錄結構），**必須**填 `kinds`。少數例外檔再用 `files[path].kind`。
-- `files[path].role`（選填）：檔案標題前的彩色標籤，共 16 類加「其他」（見上方範例）。工具依路徑猜，由上往下取第一個符合的：`pages/` 底下、不在 `components/` 的 `.tsx`／`.jsx`／`.vue` 是前端頁面；`/IntegrationEvent/` 是跨模組契約；`*Rules.cs`、`*Policy.cs`、`/Domain/Models/` 是規則；`*Handler.cs` 是 Handler；`/Application/Models/`、`*Request|Response|Result|View|Dto.cs` 是 API DTO；`/Domain/Entities/`、`/Domain/Enums/` 是 Entity。猜錯時才填。舊名 `後端 Model` 仍可用，顯示成 API DTO。讀者可在「顯示設定」選哪幾類預設收合（預設：測試、產生檔），點標籤可一次收合或展開同類檔案。
+- 「依檔案」分頁把檔案分成 前端／後端／資料模型／其他（舊名 `資料庫` 仍可用，等於 `資料模型`）。工具認得的資料模型：`*.model.ts`／`*.schema.ts`／`*.types.ts`、`model(s)/`／`dto(s)/`／`entity`／`entities/` 目錄、`*Dto.cs`／`*Views.cs`／`*Entity.cs`、`*Dto.java`／`*Entity.java`（Kotlin、Scala 同）、`models.py`／`schemas.py`／`*_model.go`、`Configurations/*Configuration.cs`、migration（`migrations/`、Rails `db/migrate/`、`db/schema.rb`、Alembic `alembic/versions/`）／ModelSnapshot／DbContext／SQL／Prisma。伺服器端樣板（`.cshtml`、`.razor`、`.blade.php`、`.erb`、`.ejs`、`.hbs`、`.pug`、`.twig`、`.jsp`）歸前端；Java、Kotlin、Go、Python、PHP、Ruby、Rust、Elixir、C/C++ 歸後端。其他命名的 Entity、enum、interface 要用 `kinds` 或 `files[path].kind` 指定。優先順序：`files[path].kind` > `kinds`（glob，`**` 跨目錄、`*` 單層）> 工具依副檔名與路徑猜。工具只看副檔名，分不出 Node／monorepo 的 `.js`／`.ts`。專案的 `.js`／`.ts` 同時有前後端時（看 `package.json` 依賴：`express`、`@nestjs/*`、`fastify` 是後端，`react`、`vue`、`@angular/*` 是前端；也看目錄結構），**必須**填 `kinds`。少數例外檔再用 `files[path].kind`。
+- `files[path].role`（選填）：檔案標題前的彩色標籤，共 16 類加「其他」（見上方範例）。工具依路徑猜，由上往下取第一個符合的（下表）。猜錯時才填。舊名 `後端 Model` 仍可用，顯示成 API DTO。讀者可在「顯示設定」選哪幾類預設收合（預設：測試、產生檔），點標籤可一次收合或展開同類檔案。
+
+  | role | .NET | Java／Kotlin（Spring） | Python（Django／FastAPI） | Go | Ruby（Rails）／PHP（Laravel） | 前端 |
+  |---|---|---|---|---|---|---|
+  | 測試 | `Tests/`、`*Tests.cs` | `src/test/`、`*Test.java` | `tests/`、`test_*.py` | `*_test.go` | `spec/`、`*_spec.rb`、`*Test.php` | `*.test.ts`、`__tests__/` |
+  | 產生檔 | `Migrations/`、`*.Designer.cs`、Snapshot | — | `alembic/versions/`、`*_pb2.py` | `*.pb.go`、`go.sum` | `db/migrate/`、`db/schema.rb`、`composer.lock` | lockfile、`*.min.js`、`*.g.dart` |
+  | 前端頁面 | `Views/*.cshtml`、`Pages/` | `views/*.jsp` | — | — | `*.blade.php`、`views/*.erb` | `pages/`、`views/`、`page.tsx`、`+page.svelte` |
+  | 前端元件 | `.razor` | — | — | — | — | `.tsx`／`.jsx`／`.vue`／`.svelte`／`.astro`、`*.component.ts` |
+  | API 入口 | `*Controller.cs` | `*Controller.java` | `views.py`、`urls.py`、`routers/` | `routes/` | `*Controller.php`、`routes.rb` | — |
+  | 跨模組契約 | `IntegrationEvent/` | `.proto`、`.avsc`、`.graphqls`（各語言共用） |||||
+  | 規則 | `*Rules.cs`、`*Policy.cs`、`Domain/Models/` | `*Validator.java`、`*Policy.java` | `*_policy.py` | `*_rule.go` | `policies/` | — |
+  | Handler | `*Handler.cs` | `*Handler.java` | `handler.py` | `handler.go` | — | — |
+  | API DTO | `*Request|Response|View|Dto.cs` | `*Request|Response|Dto.java` | `serializers.py`、`schemas.py` | `*_dto.go` | `Http/Requests/` | — |
+  | Entity | `Domain/Entities/`、`Domain/Enums/` | `*Entity.java`、`entity/` | `models.py`、`models/` | `models/`、`*_model.go` | `app/models/`、`app/Models/` | — |
+  | 後端 Service | `*Service.cs`、`*Repository.cs` | `*Service.java`、`*Repository.java`、`*Dao.java` | `*_service.py` | `*_service.go`、`*_repository.go` | `*Service.php` | — |
+  | DB 設定 | `Configurations/`、`*Context.cs` | `persistence.xml` | `alembic.ini` | — | `config/database.php`、`database.yml` | `knexfile`、`drizzle.config`、`ormconfig` |
+  | 設定／資料 | `.csproj`、`.json`、`.config` | `pom.xml`、`.gradle`、`.properties` | `requirements*.txt`、`Pipfile`、`.toml` | `go.mod` | `Gemfile`、`.yml` | `.json`、`.toml`、`Dockerfile`、`Makefile` |
+
+  - 表中是常見慣例，不是完整清單。專案用別的命名（例：Go 的 `internal/user/repo.go`）時，用 `files[path].role` 指定；同一種命名很多檔時，先檢查第一個檔是否猜對，猜錯就逐一指定。
+  - 前端語言（`.ts`／`.js`）寫的後端（Node、NestJS）：`*.controller.ts` 會猜成 API 入口，但 `*.service.ts`、`*.dto.ts` 會被猜成前端 Service、前端 Model，要手動改成後端 Service、API DTO。
 
 ### 最小範例
 

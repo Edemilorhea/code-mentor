@@ -77,22 +77,22 @@ files.forEach(function (f) {
 // ---- file role: a coloured tag in front of every file. guide.json files[path].role overrides the path guess.
 // Roles listed in FOLD_ROLES start collapsed (settings panel; default: tests and generated files).
 var ROLES = [
-  ['測試', '#ff5fd2', /(^|\/)(tests?|__tests__|unittests?|integrationtests?)\/|\.(test|spec)\.[cm]?[jt]sx?$|tests?\.cs$|fixture\.cs$/i],
-  ['產生檔', '#9aa4b2', /(^|\/)migrations\/|\.designer\.cs$|modelsnapshot\.cs$|(^|\/)efc?pt[\w.-]*\.json$|(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$|\.min\.(js|css)$/i],
-  ['前端頁面', '#818cf8', /^(?!.*(^|\/)components\/)(.*\/)?pages\/.*\.(tsx|jsx|vue)$/i],
-  ['前端元件', '#22d3ee', /\.(tsx|jsx|vue|svelte)$/i],
-  ['前端 Model', '#a3e635', /\.(models?|schema|types?|dto)\.[cm]?[jt]s$/i],
+  ['測試', '#ff5fd2', /(^|\/)(tests?|__tests__|unittests?|integrationtests?|spec)\/|\.(test|spec)\.[cm]?[jt]sx?$|tests?\.(cs|java|kt|scala|php)$|fixture\.cs$|_(test|spec)\.(go|py|rb|exs)$|(^|\/)test_[^/]*\.py$/i],
+  ['產生檔', '#9aa4b2', /(^|\/)migrations\/|(^|\/)db\/migrate\/|(^|\/)alembic\/versions\/|(^|\/)db\/schema\.rb$|\.designer\.cs$|modelsnapshot\.cs$|(^|\/)efc?pt[\w.-]*\.json$|(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|go\.sum|cargo\.lock|gemfile\.lock|composer\.lock|poetry\.lock|pipfile\.lock|uv\.lock)$|\.min\.(js|css)$|\.pb\.go$|_pb2\.py$|\.g\.dart$/i],
+  ['前端頁面', '#818cf8', /^(?!.*(^|\/)components\/)(.*\/)?(pages|views)\/.*\.(tsx|jsx|vue|svelte|astro|cshtml|erb|jsp|twig)$|\.blade\.php$|(^|\/)\+?page\.(tsx|jsx|svelte)$/i],
+  ['前端元件', '#22d3ee', /\.(tsx|jsx|vue|svelte|astro|razor)$|\.component\.(ts|html)$/i],
+  ['前端 Model', '#a3e635', /\.(models?|schema|types?|dto)\.[cm]?[jt]s$|\.d\.ts$/i],
   ['前端 Service', '#facc15', /\.(service|api)\.[cm]?[jt]s$|(^|\/)utils\/api\.[jt]s$|(^|\/)use[A-Z]\w*\.[jt]s$/],
-  ['API 入口', '#fb923c', /controller\.cs$|(^|\/)controllers?\//i],
-  ['跨模組契約', '#2dd4bf', /(^|\/)integrationevent\//i],
-  ['規則', '#f87171', /(rules|policy)\.cs$|(^|\/)domain\/models\//i],
-  ['Handler', '#e879f9', /handler\.cs$/i],
-  ['後端 Command／Query', '#c084fc', /(command|query)\.cs$|(^|\/)(commands|queries)\//i],
-  ['API DTO', '#4ade80', /(^|\/)application\/models\/|(request|response|result|view|dto)\.cs$/i],
-  ['Entity', '#d4a373', /(^|\/)domain\/(entities|enums)\//i],
-  ['後端 Service', '#f472b6', /(service|repository)\.cs$/i],
-  ['DB 設定', '#38bdf8', /(^|\/)configurations\/|context\.cs$/i],
-  ['設定／資料', '#fbbf24', /\.(json|ya?ml|csproj|config|docx|xlsx|env\.example)$/i],
+  ['API 入口', '#fb923c', /controller\.(cs|java|kt|scala|php|rb|py|go|[cm]?[jt]s)$|(^|\/)controllers?\/|(^|\/)(views|urls|routers?)\.py$|(^|\/)(routes?|routers?)\/[^/]*\.(py|go|rb|php)$|(^|\/)routes\.rb$/i],
+  ['跨模組契約', '#2dd4bf', /(^|\/)integrationevent\/|\.(proto|graphqls|avsc)$/i],
+  ['規則', '#f87171', /(rules?|policy|validator)\.(cs|java|kt|scala|php|rb|py|go)$|(^|\/)polic(y|ies)\/|(^|\/)domain\/models\//i],
+  ['Handler', '#e879f9', /handler\.(cs|java|kt|scala|go|py)$/i],
+  ['後端 Command／Query', '#c084fc', /(command|query)\.(cs|java|kt|scala)$|(^|\/)(commands|queries)\//i],
+  ['API DTO', '#4ade80', /(^|\/)application\/models\/|(request|response|result|view|dto)\.cs$|(request|response|dto)\.(java|kt|scala|php|go)$|(^|\/)(serializers|schemas)\.py$|(^|\/)http\/requests\//i],
+  ['Entity', '#d4a373', /(^|\/)domain\/(entities|enums)\/|entity\.(java|kt|scala)$|(^|\/)(entity|entities)\/[^/]*\.(java|kt|scala)$|(^|\/)models?\/[^/]*\.(py|go|rb|php)$|(^|\/)models\.py$|_model\.(go|py)$/i],
+  ['後端 Service', '#f472b6', /(service|repository|dao)\.(cs|java|kt|scala|php|py|go|rb)$/i],
+  ['DB 設定', '#38bdf8', /(^|\/)configurations\/|context\.cs$|(^|\/)(config\/)?database\.(php|yml|yaml)$|(^|\/)(alembic\.ini|persistence\.xml|knexfile\.[jt]s|drizzle\.config\.[jt]s|ormconfig\.(json|[jt]s))$/i],
+  ['設定／資料', '#fbbf24', /\.(json|ya?ml|toml|ini|properties|csproj|gradle|config|docx|xlsx|env\.example)$|\.gradle\.kts$|(^|\/)(pom\.xml|go\.mod|cargo\.toml|gemfile|pipfile|requirements[^/]*\.txt|dockerfile|makefile)$/i],
   ['其他', '#94a3b8', /$/]
 ];
 var ROLE_C = {}; ROLES.forEach(function (r) { ROLE_C[r[0]] = r[1]; });
