@@ -229,12 +229,31 @@ function dbCols(cols) {
 }
 function viewTables() {
   var c = document.createDocumentFragment(), toc = '';
-  if (G.dbErSvg) {
-    var er = document.createElement('section'); er.className = 'card'; er.id = 'tables-er';
-    er.innerHTML = '<div class="prose"><h3>關聯圖</h3><p class="meta">只畫用到的欄位與主鍵／外鍵。</p></div>' + erBox(G.dbErSvg);
-    c.appendChild(er); toc += '<a href="#tables-er" data-jump="tables-er">關聯圖</a>';
+  // one ER diagram per database (build: dbGroups); tables without a database form one group, as before
+  var groups = G.dbGroups || [], multi = groups.length > 1 || (groups[0] && groups[0].database);
+  var byTid = {}; (G.dbTables || []).forEach(function (t) { byTid[t.id] = t; });
+  groups.forEach(function (gr, gi) {
+    var er = document.createElement('section'); er.className = 'card'; er.id = 'tables-er' + (gi ? '-' + gi : '');
+    var ttl = multi ? (gr.database || '未指定資料庫') + '：關聯圖' : '關聯圖';
+    er.innerHTML = '<div class="prose"><h3>' + h(ttl) + '</h3><p class="meta">只畫用到的欄位與主鍵／外鍵。</p></div>' + erBox(gr.svg);
+    c.appendChild(er); toc += '<a href="#' + er.id + '" data-jump="' + er.id + '">' + h(ttl) + '</a>';
+  });
+  var links = G.crossDbLinks || [];
+  if (links.length) {
+    var xl = document.createElement('section'); xl.className = 'card'; xl.id = 'tables-xdb';
+    xl.innerHTML = '<div class="prose"><h3>跨資料庫的對應</h3><p class="meta">兩個資料庫之間沒有外鍵，靠程式對應的欄位。</p><table class="sp-t"><thead><tr><th>從</th><th>到</th><th>怎麼對應</th><th>規則</th></tr></thead><tbody>'
+      + links.map(function (x) { return '<tr><td><code>' + h(x.from || '') + '</code></td><td><code>' + h(x.to || '') + '</code></td><td>' + inl(x.text || '') + '</td><td>' + ruleLinks(x.rule, '規則', 'dbr') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    c.appendChild(xl); toc += '<a href="#tables-xdb" data-jump="tables-xdb">跨資料庫的對應</a>';
   }
-  (G.dbTables || []).forEach(function (t) {
+  groups.forEach(function (gr) {
+    if (multi) {
+      var hd = document.createElement('section'); hd.className = 'card'; hd.id = 'tables-db-' + gr.ids[0];
+      hd.innerHTML = '<div class="prose"><h3>' + h(gr.database || '未指定資料庫') + '</h3><p class="meta">' + gr.ids.length + ' 張表</p></div>';
+      c.appendChild(hd); toc += '<div class="grp">' + h(gr.database || '未指定資料庫') + '</div>';
+    }
+    gr.ids.forEach(function (id) { if (byTid[id]) tableCard(byTid[id]); });
+  });
+  function tableCard(t) {
     var d = document.createElement('section'); d.className = 'card dbtable'; d.id = 't-' + t.id;
     var name = t.table || t.name || t.entity || t.id, st = t.status === 'verified' ? ['done', '已驗證'] : t.status === 'unverified' ? ['unverified', '未驗證'] : null;
     var links = (t.stations || []).map(function (id) {
@@ -244,13 +263,14 @@ function viewTables() {
     var used = (t.columns || []).filter(function (x) { return x.used; }), rest = (t.columns || []).filter(function (x) { return !x.used; });
     d.innerHTML = '<div class="prose"><h3><code>' + h(name) + '</code>' + (t.access ? '<span class="chip neutral">' + h(t.access) + '</span>' : '') + (st ? '<span class="chip ' + st[0] + '">' + st[1] + '</span>' : '') + '</h3><div class="three">'
       + (t.entity ? '<div><b>Entity</b> <span class="v"><code>' + h(t.entity) + '</code></span></div>' : '')
+      + (t.database ? '<div><b>資料庫</b> <span class="v">' + h(t.database) + '</span></div>' : '')
       + (t.db ? '<div><b>DbContext</b> <span class="v">' + h(t.db) + '</span></div>' : '')
       + (links ? '<div><b>用到的站</b> <span class="v">' + links + '</span></div>' : '') + '</div>'
       + (t.purpose ? md(t.purpose) : '')
       + (used.length ? dbCols(used) : '')
       + (rest.length ? '<details class="dbrest"><summary>其他 ' + rest.length + ' 個欄位</summary>' + dbCols(rest) + '</details>' : '') + '</div>';
     c.appendChild(d); toc += '<a href="#t-' + h(t.id) + '" data-jump="t-' + h(t.id) + '">' + h(name) + '</a>';
-  });
+  }
   // the schema change of this diff, read from the migrations: not the same list as the tables the feature uses above
   if (G.erSvg) {
     var mg = document.createElement('section'); mg.className = 'card'; mg.id = 'tables-mig';

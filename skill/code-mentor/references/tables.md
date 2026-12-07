@@ -41,6 +41,7 @@
   "id": "t1",
   "name": "CompanySCUser",
   "entity": "CompanyScuser",
+  "database": "申報庫",
   "db": "Tenant-authority / TenantContext",
   "access": "寫入",
   "purpose": "這張表存什麼、這個功能為什麼用到它",
@@ -51,8 +52,29 @@
 }]
 ```
 
+- `database`：表在哪個資料庫，例如「申報庫」「主管機關庫」。只有一個資料庫時可以不填。
+  - 功能讀寫兩個以上資料庫時，**每張表都要填** `database`，否則 `check` 報錯。
+  - 兩個庫有同名表（例如兩邊都有 `SCUser`）時，靠 `database` 區分，不要在表名加後綴。
+  - 報告依 `database` 分組：每個資料庫一張關聯圖，表卡片也依資料庫分段。同一組裡，同一個 `db`（DbContext）的表排在一起。
+- `db`：DbContext，例如 `Tenant-authority / TenantContext`。
 - `access`：讀取、寫入或讀寫。
 - `stations`：用到這張表的站或主線 id。
 - `status`：讀到實作（看到 `Add`／`Update`／查詢那一行）時填 `verified`。只從命名或呼叫鏈推論、沒讀到實作時填 `unverified`。
+
+## 跨資料庫的對應（`crossDbLinks`，選填）
+
+頂層欄位。列出兩個資料庫之間靠程式對應、沒有 FK 的欄位。報告把它顯示在各組關聯圖之後，欄位是「從｜到｜怎麼對應｜規則」。
+
+```json
+"crossDbLinks": [{
+  "from": "申報庫.CompanyEvent.SupervisorCode",
+  "to": "主管機關庫.<表>.<欄位>",
+  "text": "怎麼對應",
+  "rule": "R8"
+}]
+```
+
+- `from`／`to`：`資料庫.表.欄位`。開頭的資料庫名稱要和 `tables` 的 `database` 一樣，不一樣時 `check` 警告。
+- `rule`（選填）：這個對應服務哪條業務規則。
 
 `check` 會檢查：snapshot 與 entity 存在、列出的欄位在 snapshot 裡、沒有 `from` 時有 `evidence` 與 `type`、`access` 與 `stations` 合法；用到的欄位缺 `meaning` 或 `source` 時警告。
