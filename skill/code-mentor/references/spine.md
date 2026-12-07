@@ -21,7 +21,7 @@
 ### 欄位
 
 ```json
-"features": [{ "title": "申請帳號", "spine": "p1", "stations": ["s3"] }],
+"features": [{ "title": "管理申報帳號", "spines": ["p5", "p6"], "stations": ["s7", "s8"] }],
 "spines": [{
   "id": "p1", "title": "送出申請：從按鈕到資料表", "text": "（選填）一兩句開場",
   "diagram": { "type": "flow", "nodes": [{ "id": "a", "label": "① 前端送出", "kind": "focal" }], "edges": [] },
@@ -41,7 +41,9 @@
   - `example[]`：同一個具體例子，每張表最後新增或修改的那一列。`table`、`op`、`row`、`link`（靠哪個值串到別的表）。`導讀` 等級可省略。
   - `failure[]`：`when`、`leaves`（會留下什麼）、`fix`（怎麼補救）。
   - `recall`：一題重述題，讀者不看資料回答；`recallAnswer` 選填。
-  - `features[].spine`：功能總覽先連主線，再連站。
+  - `features[].spines`：一個功能可以有多條主線，例如「管理申報帳號」底下有「編輯」和「停用／啟用」。功能總覽先連每一條主線，再連站。舊的 `spine`（字串）仍可用，等於只有一條；兩個都填時 `check` 報錯。每條主線都要掛在某個功能下，沒掛的 `check` 警告。
+  - 每一步的 `station` 填**這個功能**的站（功能的 `stations`、它們的子站或主站）。用到別的功能已經講過的零件（例如審核視窗、寫審核紀錄）時，在那一站設 `"shared": true`：它只在第一個用到它的功能裡講解，報告的站標題與主線步驟旁會顯示「共用」。
+  - 寫完主線先跑 `check`，處理「不屬於功能的站」這條警告：多半是步驟標錯站。同一條主線有 3 步以上不屬於功能時是錯誤。
 - `noSpine`：`教學` 等級程式有 `SaveChanges` 卻沒有 `spines` 時 `check` 報**錯誤**；寫入不是使用者操作（seed、腳本）時，填這個欄位說明原因。
 - `spines[].diagramFile`、`mechanisms[].diagramFile`（選填）：用 `diagram-design` 畫的細節圖，例如 `"diagrams/p1-confirm.html"`。報告在簡圖下方加「開啟完整圖」連結；有 `diagramFile` 時可以不寫 `diagram`。路徑規則同 `plan.md` 的 markdown-lite 連結。
 

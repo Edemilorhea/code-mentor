@@ -54,7 +54,7 @@
   - 同一個「為什麼」只寫一次，寫在規則。站的 callout 和行註解只寫「見規則 Rn」，再加這段程式自己才有的細節（`station.md`）。
   - `check`：id 重複或缺 id／`rule`、主線步驟或欄位的 `rule` 指到不存在的規則、`data` 找不到表或欄位時報錯；`導讀`／`教學` 有 `features` 沒有 `rules`、規則缺 `why` 時警告。
 - `schemaChanges`：資料庫改動，有 schema 改動時三種深度都要寫，顯示在「功能總覽」的業務規則之後。寫法在 `migration.md`「資料庫改動站」。
-- `features`：「功能總覽」分頁（報告第一個分頁，不放程式）。每個功能一項：`title` 功能名稱、`what` 使用者能做什麼、`why` 為什麼要做、`status` 同站的狀態、`stations` 講這個功能的站 id（指向子站也算涵蓋它的主站）。分頁也顯示 `summary`、`need`、`outOfScope`、`unknowns`。`導讀`／`教學` 沒有 `features` 時 `check` 警告；主站沒被任何功能引用時也警告。
+- `features`：「功能總覽」分頁（報告第一個分頁，不放程式）。每個功能一項：`title` 功能名稱、`what` 使用者能做什麼、`why` 為什麼要做、`status` 同站的狀態、`stations` 講這個功能的站 id。列主站即可，子站會自動涵蓋（指向子站也算涵蓋它的主站）。主線用 `spines`（陣列），寫法在 `spine.md`。分頁也顯示 `summary`、`need`、`outOfScope`、`unknowns`。`導讀`／`教學` 沒有 `features` 時 `check` 警告；主站沒被任何功能引用時也警告。
 - `hunks`：可填檔案 id（整檔）、路徑，或 hunk id（`f13#2`）。
 - `parent`：設為某主站 id 時，這站是子站，顯示成 `3-a`、`3-b`。
 - 文字欄位支援 markdown-lite：`` `code` ``、`**粗體**`、空行分段、`- ` 清單、`[文字](diagrams/…)` 連結（開新分頁）。工具會跳脫 HTML。連結只接受 `diagrams/` 開頭的相對路徑，其他寫法（`http:`、`../`、絕對路徑）照原文顯示；連到的檔案不存在時 `check` 報錯。

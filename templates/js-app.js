@@ -168,11 +168,13 @@ function fileLabel(f) { var l = FLABEL[f.id]; return (l.dir ? '<span class="pd">
 var IC_DIR = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5h4l1.5 1.5h7.5v8h-13z"/></svg>';
 var IC_FILE = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z M9.5 1.5v3h3"/></svg>';
 function fileName(f) { return IC_FILE + '<span class="fn">' + h(f.path.slice(f.path.lastIndexOf('/') + 1)) + '</span>'; }
+// shared: true = a part several features use, explained once under the first feature that needs it
+var SHARED_CHIP = '<span class="chip neutral" title="好幾個功能共用的站，只在第一個用到它的功能裡講解">共用</span>';
 function stationCard(u, nums, sc) {
   var s = u.s, d = document.createElement('section'), num = nums ? nums[s.id] : '';
   d.className = 'card'; d.id = (u.mech ? 'm-' : 's-') + s.id;
   var st = ST[s.status];
-  var t = '<div class="prose"><h3>' + (num ? '<span class="num">' + h(num) + '</span>' : '') + (s.change ? '<span class="tag ' + h(s.change) + '">' + h(s.change) + '</span>' : '') + h(s.title || s.id) + (st ? '<span class="chip ' + st[0] + '">' + st[1] + '</span>' : '') + '</h3>';
+  var t = '<div class="prose"><h3>' + (num ? '<span class="num">' + h(num) + '</span>' : '') + (s.change ? '<span class="tag ' + h(s.change) + '">' + h(s.change) + '</span>' : '') + h(s.title || s.id) + (s.shared ? SHARED_CHIP : '') + (st ? '<span class="chip ' + st[0] + '">' + st[1] + '</span>' : '') + '</h3>';
   if (s.intuition) t += '<div class="intuition"><div class="ct">直覺</div>' + md(s.intuition) + '</div>';
   if (u.mech) { if (s.problem) t += '<div class="three"><div><b>問題</b> <span class="v">' + inl(s.problem) + '</span></div></div>'; if (s.text) t += md(s.text); }
   else {
@@ -369,8 +371,9 @@ function viewOverview() {
     var st = ST[f.status];
     var links = (f.stations || []).map(function (id) { var r = stationRef(id); return r ? '<a href="#scenario" data-goto="s-' + h(id) + '"><span class="num">' + h(r.num) + '</span>' + h(r.s.title || id) + '</a>' : ''; }).filter(Boolean).join('　');
     // the feature's spine comes first: read the whole path, then a station
-    var sp = f.spine && spineRef(f.spine);
-    if (sp) links = '<a href="#spine" data-gosp="p-' + h(sp.s.id) + '"><span class="num">主線</span>' + h(sp.s.title || sp.s.id) + '</a>' + (links ? '　' + links : '');
+    // every spine of the feature (spines[], or the older single spine), each its own link
+    var sps = (f.spines || (f.spine ? [f.spine] : [])).map(spineRef).filter(Boolean).map(function (sp) { return '<a href="#spine" data-gosp="p-' + h(sp.s.id) + '"><span class="num">主線</span>' + h(sp.s.title || sp.s.id) + '</a>'; });
+    if (sps.length) links = sps.join('　') + (links ? '　' + links : '');
     d.innerHTML = '<div class="prose"><h3><span class="num">' + (i + 1) + '</span>' + h(f.title || '') + (st ? '<span class="chip ' + st[0] + '">' + st[1] + '</span>' : '') + '</h3><div class="three">'
       + (f.what ? '<div><b>能做什麼</b> <span class="v">' + inl(f.what) + '</span></div>' : '')
       + (f.why ? '<div><b>為什麼</b> <span class="v">' + inl(f.why) + '</span></div>' : '')
@@ -419,7 +422,7 @@ function viewSpine() {
           var sr = st.station && stationRef(st.station);
           return '<tr><td class="n">' + (k + 1) + '</td><td>' + (r ? '<a href="#files/' + h(r.id) + '" title="' + h(r.path) + '"><code>' + h(fname) + '</code></a>' : h(fname))
             + (st.module ? '<div class="mod">' + h(st.module) + '</div>' : '') + '</td><td>' + inl(st.does || '')
-            + (sr ? ' <a href="#scenario" data-goto="s-' + h(st.station) + '" class="go">→ 站 ' + h(sr.num) + '</a>' : '') + ruleLinks(st.rule, '為了', 'forr') + '</td><td>'
+            + (sr ? ' <a href="#scenario" data-goto="s-' + h(st.station) + '" class="go">→ 站 ' + h(sr.num) + '</a>' + (sr.s.shared ? ' <span class="chip neutral" title="這一站是共用零件，放在別的功能底下講解，跳過去是正常的">共用</span>' : '') : '') + ruleLinks(st.rule, '為了', 'forr') + '</td><td>'
             + (st.writes ? '<b class="wr">⇒ ' + h(st.writes) + '</b>' : '') + '</td><td>' + srcCell(st) + '</td></tr>';
         }).join('') + '</tbody></table>';
     }
