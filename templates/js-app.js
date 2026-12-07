@@ -576,7 +576,7 @@ function kindOf0(p) {
   for (var i = 0; i < KIND_RULES.length; i++) if (KIND_RULES[i][0].test(lp)) return KIND_RULES[i][1];
   // data model: only explicit names, no loose "model"/"configuration" substrings (useModelForm.ts, ServiceConfiguration.cs)
   if (/\.(models?|schema|types)\.(ts|tsx|js|mjs|cjs)$/.test(lp) || /(^|\/)(models?|dtos?|entit(y|ies))\//.test(lp) || /(dto|views|entity)\.cs$/.test(lp)
-    || /(dto|entity)\.(java|kt|scala)$/.test(lp) || /(^|\/)(models|schemas)\.py$|_model\.(go|py)$/.test(lp)
+    || /(dto|entity)\.(java|kt|scala)$/.test(lp) || /(^|\/)(models|schemas)\.py$|_model\.(go|py)$|(^|\/)(models?|schema)\.rs$/.test(lp)
     || /(^|\/)configurations\/[^/]*configuration\.cs$/.test(lp)) return '資料模型';
   if (/(^|\/)migrations?\//.test(lp) || /(^|\/)db\/migrate\/|(^|\/)alembic\/versions\/|(^|\/)db\/schema\.rb$/.test(lp)
     || /modelsnapshot|dbcontext/.test(lp) || /^(sql|edmx|dbml|prisma)$/.test(ext) || /(^|\/)prisma\//.test(lp)) return '資料模型';
@@ -584,7 +584,7 @@ function kindOf0(p) {
   // server-side templates render the UI even though the extension is a back-end language
   if (/\.blade\.php$/.test(lp)) return '前端';
   if (/^(js|jsx|mjs|cjs|ts|tsx|vue|svelte|astro|css|scss|sass|less|html|htm|cshtml|razor|erb|ejs|hbs|pug|twig|jsp|dart|swift|svg|png|jpe?g|gif|ico|woff2?)$/.test(ext)) return '前端';
-  if (/^(cs|vb|fs|csproj|sln|java|kt|kts|scala|groovy|go|py|php|rb|rs|ex|exs|erl|clj|c|cc|cpp|h|hpp)$/.test(ext)) return '後端';
+  if (/^(cs|vb|fs|csproj|sln|java|kt|kts|scala|groovy|go|py|php|rb|rs|ex|exs|erl|clj|c|cc|cpp|cxx|h|hh|hpp|hxx|zig|nim|d|cmake)$/.test(ext) || /(^|\/)(cmakelists\.txt|cargo\.toml|build\.rs)$/.test(lp)) return '後端';
   return '其他';
 }
 function dirOf(p) { return p.indexOf('/') >= 0 ? p.slice(0, p.lastIndexOf('/')) : '(root)'; }

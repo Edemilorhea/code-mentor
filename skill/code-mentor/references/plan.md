@@ -78,6 +78,20 @@
   | DB 設定 | `Configurations/`、`*Context.cs` | `persistence.xml` | `alembic.ini` | — | `config/database.php`、`database.yml` | `knexfile`、`drizzle.config`、`ormconfig` |
   | 設定／資料 | `.csproj`、`.json`、`.config` | `pom.xml`、`.gradle`、`.properties` | `requirements*.txt`、`Pipfile`、`.toml` | `go.mod` | `Gemfile`、`.yml` | `.json`、`.toml`、`Dockerfile`、`Makefile` |
 
+  | role | Rust | C／C++ | Vue（含 Nuxt） |
+  |---|---|---|---|
+  | 測試 | `tests/`、`benches/`、`*_test.rs` | `tests/`、`*_test.cpp`、`*_unittest.cc` | `*.spec.ts`、`__tests__/` |
+  | 產生檔 | `Cargo.lock`、Diesel `src/schema.rs` | `*.pb.cc`、`*.pb.h` | lockfile |
+  | 前端頁面 | — | — | `pages/`、`views/`、`layouts/` 的 `.vue`、`app.vue` |
+  | 前端元件 | — | — | 其他 `.vue` |
+  | 前端 Service | — | — | `composables/`、`stores/`（Pinia）、`use*.ts` |
+  | API 入口 | `routes/` | — | Nuxt `server/api/`、`server/routes/` |
+  | Handler | `handler(s).rs`、`handlers/` | `*handler.cpp` | — |
+  | Entity | `models/`、`model.rs` | — | — |
+  | 後端 Service | `*_service.rs`、`*_repo.rs` | `*_service.cpp`、`*_repository.hpp` | — |
+  | 設定／資料 | `Cargo.toml`、`build.rs` | `CMakeLists.txt`、`*.cmake`、`meson.build`、`conanfile`、`vcpkg.json` | `package.json`、`nuxt.config.ts` |
+
+  - Rust 和 C／C++ 常不分前後端，例如 CLI、函式庫、遊戲、韌體。工具把它們都歸「後端」；整個專案只有一種語言時，前端／後端／資料模型的檢視沒有意義，`kinds` 改用模組分類（例：`{ "後端": ["src/net/**"], "其他": ["src/ui/**"] }`）或乾脆不填，讀者只看「整體」。
   - 表中是常見慣例，不是完整清單。專案用別的命名（例：Go 的 `internal/user/repo.go`）時，用 `files[path].role` 指定；同一種命名很多檔時，先檢查第一個檔是否猜對，猜錯就逐一指定。
   - 前端語言（`.ts`／`.js`）寫的後端（Node、NestJS）：`*.controller.ts` 會猜成 API 入口，但 `*.service.ts`、`*.dto.ts` 會被猜成前端 Service、前端 Model，要手動改成後端 Service、API DTO。
 
