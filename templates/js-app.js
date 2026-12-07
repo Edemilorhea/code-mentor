@@ -10,6 +10,19 @@ var units = [];
 (G.scenarios || []).forEach(function (sc) { (sc.stations || []).forEach(function (s) { units.push({ s: s, sc: sc }); }); });
 (G.mechanisms || []).forEach(function (m) { units.push({ s: m, mech: true }); });
 function refFile(ref) { var r = resolve(ref); return r ? r.file : null; }
+// 閱讀順序: guide.readingOrders lists spines only; features, scenarios and stations follow (orderedGuide, lib/order.mjs).
+// Only the order changes: every id, number and card stays the same. The choice is kept in dg.order.
+var READ_ORDERS = G.readingOrders || [];
+var ORD = orderedGuide(G, lsGet('dg.order', ''));
+function setOrder(id) { lsSet('dg.order', id); ORD = orderedGuide(G, id); cur = null; render(); }
+function orderSwitch() {
+  if (READ_ORDERS.length < 2) return '';
+  var ro = READ_ORDERS.filter(function (o) { return o.id === ORD.id; })[0] || {};
+  return '<div class="rdo"><span class="seg" role="group" aria-label="閱讀順序">' + READ_ORDERS.map(function (o) {
+    return '<button type="button" data-order="' + h(o.id) + '" aria-pressed="' + (o.id === ORD.id) + '" title="' + h(o.why || '') + '">' + h(o.label || o.id) + '</button>';
+  }).join('') + '</span>' + (ro.why ? '<span class="meta">' + inl(ro.why) + '</span>' : '') + '</div>';
+}
+document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-order]'); if (b) setOrder(b.dataset.order); });
 // station numbering: 1, 2, 2-a, 2-b ...
 function numbering(sc) {
   var top = 0, sub = {}, nums = {}, topNo = {};
@@ -205,17 +218,40 @@ function stationCard(u, nums, sc) {
 }
 // does a station have any code in the current layer?
 function stationInLayer(s) { return LAYER === '整體' || (s.hunks || []).some(refInLayer); }
+// A station id written in prose or a chain ("見 s1a") means nothing to the reader: turn it into a link that
+// shows the station's number as the sidebar shows it ("站 1-a") and its title on hover. Code and diff blocks are left alone.
+var ST_IDS = [];
+(G.scenarios || []).forEach(function (sc) { (sc.stations || []).forEach(function (s) { if (s.id) ST_IDS.push(s.id); }); });
+ST_IDS.sort(function (a, b) { return b.length - a.length; });
+var ST_RE = ST_IDS.length ? new RegExp('(^|[^A-Za-z0-9_-])(' + ST_IDS.map(function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')(?![A-Za-z0-9_-])', 'g') : null;
+function linkStations(root) {
+  if (!ST_RE || !root) return;
+  var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: function (n) {
+    var p = n.parentNode; return p && p.closest && !p.closest('a, code, .blk, script, style, textarea, select') && ST_RE.test(n.nodeValue) ? (ST_RE.lastIndex = 0, NodeFilter.FILTER_ACCEPT) : (ST_RE.lastIndex = 0, NodeFilter.FILTER_REJECT);
+  } }), todo = [];
+  while (w.nextNode()) todo.push(w.currentNode);
+  todo.forEach(function (n) {
+    var span = document.createElement('span');
+    span.innerHTML = h(n.nodeValue).replace(ST_RE, function (m, pre, id) {
+      var r = stationRef(id); if (!r) return m;
+      return pre + '<a href="#scenario" class="stl" data-goto="s-' + h(id) + '" title="' + h(r.s.title || id) + '">站 ' + h(r.num) + '</a>';
+    });
+    var f = document.createDocumentFragment(); while (span.firstChild) f.appendChild(span.firstChild);
+    n.parentNode.replaceChild(f, n);
+  });
+}
 function viewScenario() {
   var c = document.createDocumentFragment(), toc = '';
   var hint = layerHint(); if (hint) c.appendChild(hint);
-  (G.scenarios || []).forEach(function (sc) {
-    var nums = numbering(sc), shown = (sc.stations || []).filter(stationInLayer);
+  ORD.scens.forEach(function (os) {
+    var sc = os.sc, nums = numbering(sc), shown = os.stations.filter(stationInLayer);
     if (!shown.length) return;
     var t = document.createElement('h2'); t.className = 'sc-title'; t.id = 'sc-' + sc.id; t.textContent = (sc.title || sc.id) + (sc.actor ? '（' + sc.actor + '）' : ''); c.appendChild(t);
     toc += '<div class="grp">' + h(sc.title || sc.id) + '</div>';
     shown.forEach(function (s) {
       c.appendChild(stationCard({ s: s }, nums, sc));
-      toc += '<a class="' + (s.parent ? 'sub' : '') + '" href="#s-' + h(s.id) + '" data-jump="s-' + h(s.id) + '">' + h(nums[s.id]) + '. ' + h(s.title || s.id) + '</a>';
+      // number in its own column so a wrapped title lines up under the title, not under the number
+      toc += '<a class="st' + (s.parent ? ' sub' : '') + '" href="#s-' + h(s.id) + '" data-jump="s-' + h(s.id) + '"><span class="tn">' + h(nums[s.id]) + '.</span><span>' + h(s.title || s.id) + '</span></a>';
     });
   });
   if (!(G.scenarios || []).some(function (s) { return (s.stations || []).length; })) { var e = document.createElement('p'); e.className = 'empty'; e.textContent = '尚未定義情境站。'; c.appendChild(e); }
@@ -366,7 +402,8 @@ function viewOverview() {
   var top = document.createElement('section'); top.className = 'card'; top.id = 'ov-top';
   // summary already shows in the header above the tabs; only the need is added here
   if (G.need) { top.innerHTML = '<div class="prose"><h3>需求</h3>' + md(G.need) + '</div>'; c.appendChild(top); }
-  (G.features || []).forEach(function (f, i) {
+  ORD.feats.forEach(function (of) {
+    var f = of.f, i = of.n - 1; // the feature keeps its own number and anchor in every reading order
     var d = document.createElement('section'); d.className = 'card feat'; d.id = 'ov-f' + (i + 1);
     var st = ST[f.status];
     var links = (f.stations || []).map(function (id) { var r = stationRef(id); return r ? '<a href="#scenario" data-goto="s-' + h(id) + '"><span class="num">' + h(r.num) + '</span>' + h(r.s.title || id) + '</a>' : ''; }).filter(Boolean).join('　');
@@ -384,7 +421,8 @@ function viewOverview() {
   var rest = list('這次不做', G.outOfScope) + list('還不確定', G.unknowns);
   if (rest) { var e = document.createElement('section'); e.className = 'card'; e.id = 'ov-rest'; e.innerHTML = '<div class="prose"><h3>沒做的、不確定的</h3>' + rest + '</div>'; c.appendChild(e); toc += '<a href="#ov-rest" data-jump="ov-rest">沒做的、不確定的</a>'; }
   // the reading order, stated where the reader starts
-  if (HAS_SP) { var rd = document.createElement('p'); rd.className = 'callout how'; rd.innerHTML = '<b>建議閱讀順序</b>：功能總覽 → <a href="#spine">主線</a>（每條約 5 分鐘，先看整條路）→ 依情境的站（需要細節時才往下讀）。'; c.insertBefore(rd, c.firstChild); }
+  if (HAS_SP) { var rd = document.createElement('div'); rd.className = 'callout how'; rd.innerHTML = '<p><b>建議閱讀順序</b>：功能總覽 → <a href="#spine">主線</a>（每條約 5 分鐘，先看整條路）→ 依情境的站（需要細節時才往下讀）。</p>' + orderSwitch(); c.insertBefore(rd, c.firstChild); }
+  else if (READ_ORDERS.length > 1) { var ro0 = document.createElement('div'); ro0.innerHTML = orderSwitch(); c.insertBefore(ro0.firstChild, c.firstChild); }
   return { node: c, toc: toc };
 }
 // ---- 主線: one per user action that writes data, from the button to the tables ----
@@ -410,7 +448,9 @@ function dfileLink(s) {
 }
 function viewSpine() {
   var c = document.createDocumentFragment(), toc = '';
-  (G.spines || []).forEach(function (s, i) {
+  if (READ_ORDERS.length > 1) { var sw = document.createElement('div'); sw.innerHTML = orderSwitch(); c.appendChild(sw.firstChild); }
+  ORD.spines.forEach(function (os) {
+    var s = os.s, i = os.n - 1; // the spine keeps its own number in every reading order
     var d = document.createElement('section'); d.className = 'card spine'; d.id = 'p-' + s.id;
     var t = '<div class="prose"><h3><span class="num">' + (i + 1) + '</span>' + h(s.title || s.id) + '</h3>' + (s.text ? md(s.text) : '');
     if (s.svg || s.diagramFile) t += '<div class="ct">流程圖</div>' + (s.svg ? erBox(s.svg) : '') + dfileLink(s);
@@ -798,7 +838,7 @@ function render() {
   if (cur !== tab) {
     BLOCKS.length = 0; if (lgOff) lgOff(); closePeek();
     var v = tab === 'overview' ? viewOverview() : tab === 'spine' ? viewSpine() : tab === 'files' ? viewFiles() : tab === 'tables' ? viewTables() : tab === 'logic' ? viewLogic() : viewScenario();
-    var ct = document.getElementById('content'); ct.innerHTML = ''; ct.appendChild(v.node);
+    var ct = document.getElementById('content'); ct.innerHTML = ''; ct.appendChild(v.node); linkStations(ct);
     $toc.innerHTML = v.toc; cur = tab; spyOn = null; fitErs();
     Array.prototype.forEach.call(document.querySelectorAll('.tabs a'), function (a) { a.classList.toggle('on', a.dataset.t === tab); });
     var fs = document.getElementById('fsort'); if (fs) { fs.value = FSORT; fs.onchange = function () { FSORT = fs.value; lsSet('dg.fsort', FSORT); cur = null; render(); }; }

@@ -151,6 +151,14 @@ b,strong{font-weight:600;color:var(--fg)}
 .dg-toc a{display:block;padding:5px 12px;margin-left:-1px;border-left:2px solid transparent;color:var(--muted);text-decoration:none;line-height:1.35}
 .dg-toc a:hover{color:var(--fg)}.dg-toc a.sub{padding-left:26px;font-size:calc(13px*var(--ui));padding-block:4px}
 .dg-toc .grp{font:500 var(--fs-sm)/1.4 var(--font-sans);letter-spacing:.01em;color:var(--muted);margin:16px 0 6px 12px}
+/* station list: each entry its own block with a gap, wrapped lines hang under the title, a main station
+   opens a new group (gap + its sub-stations sit on a guide line) so a long title never runs into the next one */
+a.stl{color:var(--accent);text-decoration:underline dotted;text-underline-offset:3px;white-space:nowrap}
+.dg-toc a.st{display:flex;gap:6px;margin-top:3px}
+.dg-toc a.st .tn{flex:none;font-variant-numeric:tabular-nums}
+.dg-toc a.st:not(.sub){margin-top:10px;color:var(--fg);font-weight:500}
+.dg-toc .grp+a.st:not(.sub){margin-top:2px}
+.dg-toc a.st.sub{margin-left:14px;padding-left:12px;border-left-color:var(--line)}
 .dg-toc a.on{color:var(--fg);border-left-color:var(--accent-fill);background:linear-gradient(90deg,var(--accent-soft),transparent)}
 .prose{max-width:var(--read-w)}
 .top{padding-block:32px 8px}
@@ -216,6 +224,13 @@ code.chg-ok,.chgt.chg-ok{color:var(--ok)}code.chg-warn,.chgt.chg-warn{color:var(
 #ov-rest ul{padding-left:20px;margin-top:4px;display:flex;flex-direction:column;gap:4px}
 .intuition{padding:12px 16px;border-radius:var(--radius);background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);font-size:calc(15px*var(--ui))}
 .intuition .ct,.callout .ct{font:600 var(--fs-xs)/1.6 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--c,var(--accent))}
+/* 閱讀順序 switch: one pill per readingOrders label, the chosen one filled; its why next to it */
+.rdo{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:8px 0}.callout>p{margin:0}
+.rdo .seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:999px;overflow:hidden}
+.rdo .seg button{appearance:none;border:0;background:var(--surface);color:var(--muted);font:600 var(--fs-sm)/1 var(--font-sans);padding:7px 14px;cursor:pointer}
+.rdo .seg button+button{border-left:1px solid var(--line-strong)}
+.rdo .seg button[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent)}
+.rdo .meta{font-size:var(--fs-sm)}
 .callout{--c:var(--accent);--cs:var(--accent-soft);padding:12px 16px;border-radius:var(--radius);background:var(--cs);border:1px solid color-mix(in srgb,var(--c) 35%,transparent);font-size:calc(15px*var(--ui))}
 .callout.good{--c:var(--new);--cs:var(--new-soft)}.callout.risk{--c:var(--decide);--cs:var(--decide-soft)}.callout.bug{--c:var(--risk);--cs:var(--risk-soft)}
 .md p+p,.md ul,.md p+ul,.md ul+p{margin-top:6px}.md ul{padding-left:20px;display:flex;flex-direction:column;gap:4px}
