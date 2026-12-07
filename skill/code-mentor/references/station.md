@@ -36,17 +36,21 @@
 ## 呼叫鏈（`chain`）
 
 - **呼叫鏈**：`導讀`／`教學` 等級，跨兩個以上檔案的站要寫 `chain`，讓讀者看程式之前先看到整條路。
-- `chain`（站，選填）：這站的呼叫鏈，顯示在「我做了」下方。用 `→` 表示呼叫、`├`／`└` 表示分支，右邊對齊寫在哪一層、哪個檔或 API。例：
+- `chain`（站，選填）：這站的呼叫鏈，顯示在「我做了」下方。左邊寫程式怎麼走：`→` 表示呼叫、`├`／`└` 表示分支，用空白縮排表示層級。說明寫在同一行的 ` // ` 後面，報告會把它排成右邊一欄（說明可以用 `` `code` ``、`**粗體**`），所以不必用空白對齊。例：
 
   ```
   清單頁 useEffect
-    → load()                    前端：AuthorizedNaturalPersons.tsx
-    → service.getList()         GET /api/AuthorizedNaturalPerson
-    → Controller.GetList        後端
+    → load()                  // 前端 `AuthorizedNaturalPersons.tsx`：進頁面就載入
+    → service.getList()       // 打 `GET /api/AuthorizedNaturalPerson`
+    → Controller.GetList      // 後端入口
     → Query.GetListAsync
-         ├ ResolveAccessAsync   目前事業與 canManage（2-e）
-         └ 組回應：quota/used/items
+         ├ ResolveAccessAsync // 查目前事業，決定能不能管理（見 s2e）
+         └ 組回應             // 回傳額度、已用數量和清單
   ```
+
+  - 一行一個說明，寫這一步**得到什麼或為什麼**，不要只寫檔名；檔名放在說明裡。
+  - 還沒實作的步驟寫在說明裡，例如 `→ 存進 DB // 未實作（ECPAY-15）`。
+  - 說明裡不要再用 `//`。
 
   有寫入資料庫的那一行，行尾加 `⇒ 寫入 <表名>`，例如 `→ Handler.Handle → SaveChanges   ⇒ 寫入 CompanySCUser`。站的程式有新增 `SaveChanges` 而 chain 沒有任何 `⇒` 時，`check` 警告。主線已經講完整條鏈的站，chain 可以縮成一行「本站是主線 p1 第 3 步」。
 

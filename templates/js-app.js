@@ -195,7 +195,9 @@ function stationCard(u, nums, sc) {
     var v3 = function (x) { return /\n/.test(x) ? '<div class="v">' + md(x) + '</div>' : '<span class="v">' + inl(x) + '</span>'; };
     t += '<div class="three">' + (s.situation ? '<div><b>情境</b> ' + v3(s.situation) + '</div>' : '') + (s.purpose ? '<div><b>為了完成</b> ' + v3(s.purpose) + '</div>' : '') + (s.did ? '<div><b>我做了</b> ' + v3(s.did) + '</div>' : '') + '</div>';
   }
-  if (s.chain) t += '<div class="chain"><div class="ct">呼叫鏈</div><pre>' + h(String(s.chain).replace(/\s+$/, '')) + '</pre></div>';
+  if (s.chain) t += '<div class="chain"><div class="ct">呼叫鏈</div><div class="cg">' + chainRows(s.chain).map(function (r) {
+    return '<div class="cc">' + h(r[0]).replace(/⇒.*$/, '<b class="cw">$&</b>') + '</div><div class="cn">' + inl(r[1]) + '</div>';
+  }).join('') + '</div></div>';
   (s.callouts || []).forEach(function (c) { var k = CK[c.kind] ? c.kind : 'why'; t += '<div class="callout ' + k + '"><div class="ct">' + h(CK[k]) + (c.title ? '・' + h(c.title) : '') + '</div>' + md(c.text) + '</div>'; });
   t += '</div>'; d.innerHTML = t;
   if (u.mech && (s.svg || s.diagramFile)) { var fg = document.createElement('div'); fg.innerHTML = (s.svg ? erBox(s.svg) : '') + dfileLink(s); d.appendChild(fg); }
@@ -215,6 +217,13 @@ function stationCard(u, nums, sc) {
     if (b) d.appendChild(b);
   });
   return d;
+}
+// chain line → [code, note]: the note follows " // "; old chains aligned it with 3+ spaces, which CJK widths break
+function chainRows(c) {
+  return String(c).replace(/\s+$/, '').split('\n').map(function (l) {
+    var m = /^(.*?\S)\s+\/\/\s?(.*)$/.exec(l) || /^(\s*\S.*?)\s{3,}(\S.*)$/.exec(l);
+    return m ? [m[1], m[2].split(/\s{3,}/).join(' · ')] : [l, ''];
+  });
 }
 // does a station have any code in the current layer?
 function stationInLayer(s) { return LAYER === '整體' || (s.hunks || []).some(refInLayer); }
