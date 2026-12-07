@@ -223,9 +223,30 @@ function dbCols(cols) {
   return '<div class="dbt"><table class="sp-t"><colgroup><col style="width:20%"><col style="width:17%"><col style="width:32%"><col style="width:31%"></colgroup><thead><tr><th>欄位</th><th>型別</th><th>意義</th><th>來源</th></tr></thead><tbody>' + cols.map(function (c) {
     var vals = c.values && typeof c.values === 'object' ? '<div class="dbv">' + Object.keys(c.values).map(function (k) { return '<span><code>' + h(k) + '</code> ' + h(c.values[k]) + '</span>'; }).join('') + '</div>' : '';
     var type = c.type ? '<code>' + h(c.type) + (c.maxLength != null && String(c.type).indexOf('(') < 0 ? '(' + h(c.maxLength) + ')' : '') + '</code>' : '';
-    return '<tr><td><code>' + h(c.name) + '</code>' + (c.key ? '<div class="dbk">' + h(c.key) + '</div>' : '') + '</td><td>' + type + (c.nullable == null ? '' : '<div class="dbk">' + (c.nullable ? '可為 null' : '必填') + '</div>') + '</td>'
+    // this diff's migration: green = new column, orange = changed column (build: markChanges)
+    var chg = c.change === 'added' ? ['ok', '新增'] : c.change === 'modified' ? ['warn', '修改'] : null;
+    return '<tr><td><code' + (chg ? ' class="chg-' + chg[0] + '" title="這次 migration ' + chg[1] + '的欄位"' : '') + '>' + h(c.name) + '</code>' + (chg ? '<span class="chgt chg-' + chg[0] + '">' + chg[1] + '</span>' : '') + (c.key ? '<div class="dbk">' + h(c.key) + '</div>' : '') + '</td><td>' + type + (c.nullable == null ? '' : '<div class="dbk">' + (c.nullable ? '可為 null' : '必填') + '</div>') + '</td>'
       + '<td>' + (c.meaning ? inl(c.meaning) : c.comment ? '<span class="meta">' + h(c.comment) + '</span>' : '') + vals + ruleLinks(c.rule, '服務規則', 'dbr') + '</td><td>' + inl(c.source || '') + '</td></tr>';
   }).join('') + '</tbody></table></div>';
+}
+// 用到的站: folded by default (long lists hide the columns); open, spines first, then stations grouped by scenario
+function usedBy(ids) {
+  if (!ids.length) return '';
+  var sps = [], byScen = [], nst = 0;
+  ids.forEach(function (id) {
+    var p = spineRef(id);
+    if (p) { sps.push('<a href="#spine" data-gosp="p-' + h(id) + '">' + h(p.s.title || id) + '</a>'); return; }
+    (G.scenarios || []).forEach(function (sc) {
+      if (!(sc.stations || []).some(function (s) { return s.id === id; })) return;
+      var r = stationRef(id), grp = byScen.filter(function (x) { return x.sc === sc; })[0];
+      if (!grp) byScen.push(grp = { sc: sc, a: [] });
+      grp.a.push('<a href="#scenario" data-goto="s-' + h(id) + '"><span class="num">' + h(r.num) + '</span>' + h(r.s.title || id) + '</a>'); nst++;
+    });
+  });
+  var sum = [nst && nst + ' 站', sps.length && sps.length + ' 條主線'].filter(Boolean).join('、') || ids.length + ' 項';
+  return '<details class="dbused"><summary>用到的站：' + sum + '</summary>'
+    + (sps.length ? '<div class="ug"><b>主線</b><ul>' + sps.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></div>' : '')
+    + byScen.map(function (g) { return '<div class="ug"><b>' + h(g.sc.title || g.sc.id) + '</b><ul>' + g.a.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></div>'; }).join('') + '</details>';
 }
 function viewTables() {
   var c = document.createDocumentFragment(), toc = '';
@@ -256,16 +277,14 @@ function viewTables() {
   function tableCard(t) {
     var d = document.createElement('section'); d.className = 'card dbtable'; d.id = 't-' + t.id;
     var name = t.table || t.name || t.entity || t.id, st = t.status === 'verified' ? ['done', '已驗證'] : t.status === 'unverified' ? ['unverified', '未驗證'] : null;
-    var links = (t.stations || []).map(function (id) {
-      var r = stationRef(id); if (r) return '<a href="#scenario" data-goto="s-' + h(id) + '"><span class="num">' + h(r.num) + '</span>' + h(r.s.title || id) + '</a>';
-      var p = spineRef(id); return p ? '<a href="#spine" data-gosp="p-' + h(id) + '"><span class="num">主線</span>' + h(p.s.title || id) + '</a>' : h(id);
-    }).join('　');
-    var used = (t.columns || []).filter(function (x) { return x.used; }), rest = (t.columns || []).filter(function (x) { return !x.used; });
-    d.innerHTML = '<div class="prose"><h3><code>' + h(name) + '</code>' + (t.access ? '<span class="chip neutral">' + h(t.access) + '</span>' : '') + (st ? '<span class="chip ' + st[0] + '">' + st[1] + '</span>' : '') + '</h3><div class="three">'
+    var links = usedBy(t.stations || []);
+    var used = (t.columns || []).filter(function (x) { return x.used || x.change; }), rest = (t.columns || []).filter(function (x) { return !x.used && !x.change; });
+    var tchg = t.change === 'added' ? ['ok', '新表'] : t.change === 'modified' ? ['warn', '有改欄位'] : null;
+    d.innerHTML = '<div class="prose"><h3><code' + (t.change === 'added' ? ' class="chg-ok"' : '') + '>' + h(name) + '</code>' + (tchg ? '<span class="chip ' + (tchg[0] === 'ok' ? 'done' : 'unverified') + '">' + tchg[1] + '</span>' : '') + (t.access ? '<span class="chip neutral">' + h(t.access) + '</span>' : '') + (st ? '<span class="chip ' + st[0] + '">' + st[1] + '</span>' : '') + '</h3><div class="three">'
       + (t.entity ? '<div><b>Entity</b> <span class="v"><code>' + h(t.entity) + '</code></span></div>' : '')
       + (t.database ? '<div><b>資料庫</b> <span class="v">' + h(t.database) + '</span></div>' : '')
       + (t.db ? '<div><b>DbContext</b> <span class="v">' + h(t.db) + '</span></div>' : '')
-      + (links ? '<div><b>用到的站</b> <span class="v">' + links + '</span></div>' : '') + '</div>'
+      + '</div>' + links
       + (t.purpose ? md(t.purpose) : '')
       + (used.length ? dbCols(used) : '')
       + (rest.length ? '<details class="dbrest"><summary>其他 ' + rest.length + ' 個欄位</summary>' + dbCols(rest) + '</details>' : '') + '</div>';
@@ -274,7 +293,11 @@ function viewTables() {
   // the schema change of this diff, read from the migrations: not the same list as the tables the feature uses above
   if (G.erSvg) {
     var mg = document.createElement('section'); mg.className = 'card'; mg.id = 'tables-mig';
-    mg.innerHTML = '<div class="prose"><h3>這次結構變更（由 migration 推出）</h3><p class="meta">和上面「這個功能用到的資料表」不同：這裡只列這次 migration 新增、修改或刪除的表與欄位。</p></div>' + erBox(G.erSvg) + (G.erTables || []).map(function (t) { return '<div class="prose"><b>' + h(t.name) + '</b> <span class="chip neutral">' + h(t.change) + '</span>' + colTable(t) + '</div>'; }).join('');
+    mg.innerHTML = '<div class="prose"><h3>這次結構變更（由 migration 推出）</h3><p class="meta">和上面「這個功能用到的資料表」不同：這裡只列這次 migration 新增、修改或刪除的表與欄位。</p></div>' + erBox(G.erSvg) + (G.erTables || []).map(function (t) {
+      // the reason comes from schemaChanges[].table (check warns when a changed table has none)
+      var why = (t.reasons || []).map(function (x) { return (x.why ? '<div><b>原因</b> <span class="v">' + inl(x.why) + '</span></div>' : '') + (x.ifMissing ? '<div><b>沒套用會怎樣</b> <span class="v">' + inl(x.ifMissing) + '</span></div>' : ''); }).join('');
+      return '<div class="prose"><b>' + h(t.name) + '</b> <span class="chip neutral">' + h(t.change) + '</span>' + (why ? '<div class="three">' + why + '</div>' : '') + colTable(t) + '</div>';
+    }).join('');
     c.appendChild(mg); toc += '<a href="#tables-mig" data-jump="tables-mig">這次結構變更</a>';
   }
   return { node: c, toc: toc };

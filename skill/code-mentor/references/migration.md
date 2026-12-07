@@ -5,7 +5,7 @@
 - 產生檔要有各檔的 `summary` 與 `explain`：說明它與本次資料模型變更的關係。例外：`*.Designer.cs` 和 `*ModelSnapshot.cs` 照下面「資料庫改動站」填 `skip`，不寫 `explain`。不要逐行讀或逐行重述數千行的 Designer／Snapshot。
 - 對有實際 schema 行為的 migration，說清楚 `Up`／`Down` 中新增或移除的表、欄位、索引與外鍵，必要時解釋 `nullable`、`maxLength`、`onDelete` 等語法；對快照只講本次差異與用途。
 - 有可確認的對應關係時，從 Entity 設定（Fluent API、屬性、`DbSet`）挑**關鍵行**對照 migration 行，寫在 `files[migration 路徑].mapping`。每筆 `from` = Entity 行、`to` = migration 行、`text` = 對應原因；沒有可靠對應時明說，不能為了每檔都有 mapping 而猜。
-- 工具會自動從 `Up` 推出資料表變更圖，顯示在「資料表」分頁最下方的「這次結構變更」。
+- 工具會自動從 `Up` 推出資料表變更圖，顯示在「資料表」分頁最下方的「這次結構變更」。同一份結果也用來標「這個功能用到的資料表」：新表的表名綠色，新增欄位綠色，修改欄位（`AlterColumn`）橘色。表有 `from.snapshot` 時，只認同一個 `Migrations/` 資料夾的 migration。
 
 ## 資料庫改動站
 
@@ -21,6 +21,7 @@
 ```json
 "schemaChanges": [{
   "db": "申報 / Base",
+  "table": "AccountApplicationReview",
   "change": "新表 AccountApplicationReview",
   "why": "為什麼要這個改動",
   "ifMissing": "沒套用時會壞什麼",
@@ -30,6 +31,7 @@
 ```
 
 - 每個 schema 改動一筆。`db`、`change`、`ifMissing`、`how` 必填，缺了 `check` 報錯。
+- `table`：這個改動動到的表名，和 migration 裡的表名一樣。報告用它把 `why`、`ifMissing` 顯示在「資料表」分頁「這次結構變更」那張表的下面。migration 改了某張表、卻沒有任何一筆的 `table` 是它時，`check` 警告。不是表的改動（例如只加索引的 SQL）可以不填。
 - `station`：講這個改動的站 id，通常是「資料庫改動」站。指到不存在的站時 `check` 報錯。
 - 報告在「功能總覽」的業務規則後面顯示成表格：資料庫｜改動｜原因｜沒套用會怎樣｜怎麼套用｜站。
 

@@ -11,7 +11,7 @@
   "depth": "概覽|導讀|教學",
   "outOfScope": ["..."], "unknowns": ["..."], "evidence": "用了哪些證據、跑過什麼",
   "rules": [{ "id": "R1", "rule": "一張自然人憑證對一個登入帳號", "why": "沒有這條，同一個人換一家事業就多一個帳號，停權停不乾淨", "data": ["SCUser.CardNo"], "example": "王小明用卡號 A123 登入", "not": "一家事業授權這個人，是另一件事（R2）", "status": "verified|inferred" }],
-  "schemaChanges": [{ "db": "申報 / Base", "change": "新表 AccountApplicationReview", "why": "...", "ifMissing": "沒套用時會壞什麼", "how": "migration 20261204100133 或 seed：--portal authority", "station": "s13" }],
+  "schemaChanges": [{ "db": "申報 / Base", "table": "AccountApplicationReview", "change": "新表 AccountApplicationReview", "why": "...", "ifMissing": "沒套用時會壞什麼", "how": "migration 20261204100133 或 seed：--portal authority", "station": "s13" }],
   "features": [{ "title": "申請帳號", "what": "申請人填表送出，拿到臨時密碼", "why": "醫院不用再人工開帳號", "status": "done|unverified|gap", "stations": ["s3"] }],
   "scenarios": [{
     "id": "apply", "title": "大同醫院申請帳號", "actor": "申請人",
