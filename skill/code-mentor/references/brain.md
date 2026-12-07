@@ -9,7 +9,7 @@
 3. 有 `change-understanding-review` 時也載入它，只用它的 Added／Modified／Removed 判斷與「依需求意圖分組」，填進 `change` 與站的分組。
 4. tutor 的以下部分**不適用**，不要照做：
    - guided 模式的「一次一站、等使用者說下一站」：code-mentor 一次產出整份 HTML。
-   - 「每輪閱讀預算」（一輪最多 1 張圖、3 段程式）：改用本 skill 的「一站只回答一個問題」。
+   - 「每輪閱讀預算」（一輪最多 1 張圖、3 段程式）：改用本 skill `plan.md`「結構」的子站大小（一個子站回答讀者的一個問題，約 3～8 個區塊）。
    - tutor 的「Optional: HTML walkthrough」與 `explain-with-code-walkthrough`：tutor 的「程式邏輯」內容寫進 `guide.json` 的 `logic`，由 `build` 放進「邏輯與機制」分頁，不另外寫 HTML。
    - tutor 的輸出路徑 `$TEMP/opencode/walkthrough/`：輸出一律在 `collect` 回報的工作資料夾。
 5. 兩邊衝突時：**格式、覆蓋、輸出位置聽 code-mentor；內容怎麼講聽 tutor。**

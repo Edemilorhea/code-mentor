@@ -79,13 +79,18 @@ files.forEach(function (f) {
 var ROLES = [
   ['測試', '#ff5fd2', /(^|\/)(tests?|__tests__|unittests?|integrationtests?)\/|\.(test|spec)\.[cm]?[jt]sx?$|tests?\.cs$|fixture\.cs$/i],
   ['產生檔', '#9aa4b2', /(^|\/)migrations\/|\.designer\.cs$|modelsnapshot\.cs$|(^|\/)efc?pt[\w.-]*\.json$|(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$|\.min\.(js|css)$/i],
+  ['前端頁面', '#818cf8', /^(?!.*(^|\/)components\/)(.*\/)?pages\/.*\.(tsx|jsx|vue)$/i],
   ['前端元件', '#22d3ee', /\.(tsx|jsx|vue|svelte)$/i],
   ['前端 Model', '#a3e635', /\.(models?|schema|types?|dto)\.[cm]?[jt]s$/i],
   ['前端 Service', '#facc15', /\.(service|api)\.[cm]?[jt]s$|(^|\/)utils\/api\.[jt]s$|(^|\/)use[A-Z]\w*\.[jt]s$/],
   ['API 入口', '#fb923c', /controller\.cs$|(^|\/)controllers?\//i],
-  ['後端 Command／Query', '#c084fc', /(command|query)(handler)?\.cs$|(^|\/)(commands|queries)\//i],
-  ['後端 Model', '#4ade80', /(^|\/)(models|entities|enums|viewmodels|dtos?)\/|(view|dto|request|response|result)\.cs$/i],
-  ['後端 Service', '#f472b6', /(service|policy|repository)\.cs$/i],
+  ['跨模組契約', '#2dd4bf', /(^|\/)integrationevent\//i],
+  ['規則', '#f87171', /(rules|policy)\.cs$|(^|\/)domain\/models\//i],
+  ['Handler', '#e879f9', /handler\.cs$/i],
+  ['後端 Command／Query', '#c084fc', /(command|query)\.cs$|(^|\/)(commands|queries)\//i],
+  ['API DTO', '#4ade80', /(^|\/)application\/models\/|(request|response|result|view|dto)\.cs$/i],
+  ['Entity', '#d4a373', /(^|\/)domain\/(entities|enums)\//i],
+  ['後端 Service', '#f472b6', /(service|repository)\.cs$/i],
   ['DB 設定', '#38bdf8', /(^|\/)configurations\/|context\.cs$/i],
   ['設定／資料', '#fbbf24', /\.(json|ya?ml|csproj|config|docx|xlsx|env\.example)$/i],
   ['其他', '#94a3b8', /$/]
@@ -94,7 +99,8 @@ var ROLE_C = {}; ROLES.forEach(function (r) { ROLE_C[r[0]] = r[1]; });
 var RCACHE = {};
 function roleOf(f) {
   if (RCACHE[f.path]) return RCACHE[f.path];
-  var o = ((typeof G !== 'undefined' && G.files) || {})[f.path], k = o && ROLE_C[o.role] ? o.role : null;
+  // '後端 Model' is the old name, split into API DTO／Entity; old reports show it as API DTO
+  var o = ((typeof G !== 'undefined' && G.files) || {})[f.path], ro = o && (o.role === '後端 Model' ? 'API DTO' : o.role), k = ro && ROLE_C[ro] ? ro : null;
   if (!k) k = f.generated ? '產生檔' : ROLES.filter(function (r) { return r[2].test(f.path); })[0][0];
   return (RCACHE[f.path] = k);
 }

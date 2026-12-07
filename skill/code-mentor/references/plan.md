@@ -11,6 +11,7 @@
   "depth": "概覽|導讀|教學",
   "outOfScope": ["..."], "unknowns": ["..."], "evidence": "用了哪些證據、跑過什麼",
   "rules": [{ "id": "R1", "rule": "一張自然人憑證對一個登入帳號", "why": "沒有這條，同一個人換一家事業就多一個帳號，停權停不乾淨", "data": ["SCUser.CardNo"], "example": "王小明用卡號 A123 登入", "not": "一家事業授權這個人，是另一件事（R2）", "status": "verified|inferred" }],
+  "schemaChanges": [{ "db": "申報 / Base", "change": "新表 AccountApplicationReview", "why": "...", "ifMissing": "沒套用時會壞什麼", "how": "migration 20261204100133 或 seed：--portal authority", "station": "s13" }],
   "features": [{ "title": "申請帳號", "what": "申請人填表送出，拿到臨時密碼", "why": "醫院不用再人工開帳號", "status": "done|unverified|gap", "stations": ["s3"] }],
   "scenarios": [{
     "id": "apply", "title": "大同醫院申請帳號", "actor": "申請人",
@@ -28,7 +29,7 @@
   "files": {
     "path/to/file": {
       "kind": "前端|後端|資料模型|其他",
-      "role": "測試|產生檔|前端元件|前端 Model|前端 Service|API 入口|後端 Command／Query|後端 Model|後端 Service|DB 設定|設定／資料|其他",
+      "role": "測試|產生檔|前端頁面|前端元件|前端 Model|前端 Service|API 入口|跨模組契約|規則|Handler|後端 Command／Query|API DTO|Entity|後端 Service|DB 設定|設定／資料|其他",
       "summary": "", "purpose": "這個檔案是什麼、為了什麼存在（寫法在 station.md）", "skip": "略過原因", "skipHunks": ["f3#4"]
     }
   }
@@ -52,13 +53,14 @@
   - 例：「系統要比對不同帳號是不是同一個身分證字號，又不能把明碼傳給帳號模組 → 傳 HMAC」；`not`：「HMAC 不是憑證登入的驗證步驟」。
   - 同一個「為什麼」只寫一次，寫在規則。站的 callout 和行註解只寫「見規則 Rn」，再加這段程式自己才有的細節（`station.md`）。
   - `check`：id 重複或缺 id／`rule`、主線步驟或欄位的 `rule` 指到不存在的規則、`data` 找不到表或欄位時報錯；`導讀`／`教學` 有 `features` 沒有 `rules`、規則缺 `why` 時警告。
+- `schemaChanges`：資料庫改動，有 schema 改動時三種深度都要寫，顯示在「功能總覽」的業務規則之後。寫法在 `migration.md`「資料庫改動站」。
 - `features`：「功能總覽」分頁（報告第一個分頁，不放程式）。每個功能一項：`title` 功能名稱、`what` 使用者能做什麼、`why` 為什麼要做、`status` 同站的狀態、`stations` 講這個功能的站 id（指向子站也算涵蓋它的主站）。分頁也顯示 `summary`、`need`、`outOfScope`、`unknowns`。`導讀`／`教學` 沒有 `features` 時 `check` 警告；主站沒被任何功能引用時也警告。
 - `hunks`：可填檔案 id（整檔）、路徑，或 hunk id（`f13#2`）。
 - `parent`：設為某主站 id 時，這站是子站，顯示成 `3-a`、`3-b`。
 - 文字欄位支援 markdown-lite：`` `code` ``、`**粗體**`、空行分段、`- ` 清單、`[文字](diagrams/…)` 連結（開新分頁）。工具會跳脫 HTML。連結只接受 `diagrams/` 開頭的相對路徑，其他寫法（`http:`、`../`、絕對路徑）照原文顯示；連到的檔案不存在時 `check` 報錯。
 - 報告上方的下拉選單有四種檢視：整體（全部檔案、只顯示 core）、前端、後端、資料模型（只顯示那一類檔案，core 加 detail）。資料模型檔另依副檔名歸邊：`ts`／`tsx`／`js`／`vue` 也出現在「前端」，其他也出現在「後端」。
 - 「依檔案」分頁把檔案分成 前端／後端／資料模型／其他（舊名 `資料庫` 仍可用，等於 `資料模型`）。工具認得的資料模型：`*.model.ts`／`*.schema.ts`／`*.types.ts`、`models/`／`dtos/`／`entities/` 目錄、`*Dto.cs`／`*Views.cs`／`*Entity.cs`、`Configurations/*Configuration.cs`、migration／ModelSnapshot／DbContext／SQL。其他命名的 Entity、enum、interface 要用 `kinds` 或 `files[path].kind` 指定。優先順序：`files[path].kind` > `kinds`（glob，`**` 跨目錄、`*` 單層）> 工具依副檔名與路徑猜。工具只看副檔名，分不出 Node／monorepo 的 `.js`／`.ts`。專案的 `.js`／`.ts` 同時有前後端時（看 `package.json` 依賴：`express`、`@nestjs/*`、`fastify` 是後端，`react`、`vue`、`@angular/*` 是前端；也看目錄結構），**必須**填 `kinds`。少數例外檔再用 `files[path].kind`。
-- `files[path].role`（選填）：檔案標題前的彩色標籤，共 12 類（見上方範例）。工具依路徑猜；猜錯時才填。讀者可在「顯示設定」選哪幾類預設收合（預設：測試、產生檔），點標籤可一次收合或展開同類檔案。
+- `files[path].role`（選填）：檔案標題前的彩色標籤，共 16 類加「其他」（見上方範例）。工具依路徑猜，由上往下取第一個符合的：`pages/` 底下、不在 `components/` 的 `.tsx`／`.jsx`／`.vue` 是前端頁面；`/IntegrationEvent/` 是跨模組契約；`*Rules.cs`、`*Policy.cs`、`/Domain/Models/` 是規則；`*Handler.cs` 是 Handler；`/Application/Models/`、`*Request|Response|Result|View|Dto.cs` 是 API DTO；`/Domain/Entities/`、`/Domain/Enums/` 是 Entity。猜錯時才填。舊名 `後端 Model` 仍可用，顯示成 API DTO。讀者可在「顯示設定」選哪幾類預設收合（預設：測試、產生檔），點標籤可一次收合或展開同類檔案。
 
 ### 最小範例
 
@@ -87,7 +89,11 @@
 
 - 一個情境 = **一件使用者看得見的事**，最多 7 個「使用者動作」主站。
 - 動作背後的機制、規則放成子站（設 `parent`），不要升成主站。
-- **一站只回答一個問題。** 一站裡有兩個以上的決策、轉換或規則時，拆成子站。`check` 會在一站引用超過 6 個區塊時警告。
+- 主站 = 一個使用者動作，一個情境最多 7 個。主站可以沒有自己的區塊，只用情境句和 `chain` 帶出子站。
+- 子站 = 讀者在這個動作裡會問的一個問題（例：「資料怎麼組出來？」「狀態怎麼擋？」）。一個主站最多 4 個子站（`check` 超過時警告）。
+- 子站大小：2～3 分鐘讀得完，約 3～8 個區塊（`check` 超過 8 個時警告）。必須一起看才懂的程式放同一站，例如前端送出和後端收到同一份資料。
+- 不要一個元件或一個檔案就一站。只有 1～2 個區塊、又不回答獨立問題的子站，併回主站或相鄰子站。
+- 按鈕到資料表的整條流程由主線（`spines`）負責串，站只放大其中一段。
 - 核心檔用 hunk id（`f13#2`）引用，讓每個區塊只顯示一段程式和它的註解。整檔引用（`f13`）只給接線、設定、產生檔。
 - 每站的「情境／為了完成／我做了」三句要寫成**情境句**，不要寫技術術語。讀者卡住時最常問「你為了什麼而做」，`purpose` 就是回答它的地方。
 - 站與站之間依**資料流**排序，不要依檔案或分層排序。

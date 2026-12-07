@@ -84,6 +84,7 @@ code-mentor 只負責 diff 的收集、渲染與覆蓋檢查。講解內容由�
 | 每個變更檔都被涵蓋（`check` 0 錯誤） | 要 | 要 | 要 |
 | `files[path].summary`：大修改與產生檔 | 要 | 要 | 要 |
 | `rules` 業務規則（`references/plan.md`；主線步驟、資料表欄位連到它） | 不寫 | 要 | 要 |
+| `schemaChanges` 資料庫改動（有 schema 改動時；`references/migration.md`） | 要 | 要 | 要 |
 | 每站一則 `what` 或 `why` callout | 改動不明顯時才寫 | 需要時 | 需要時 |
 | 行註解 `what`／`how`／`why`，核心邏輯用範圍註解（`to`）＝ core | **不寫** | 要 | 要 |
 | 站的呼叫鏈 `chain`（跨兩個以上檔案的站），寫入的行標 `⇒ 寫入 <表>` | 不寫 | 要 | 要 |

@@ -261,7 +261,8 @@ function viewTables() {
 }
 // ---- 功能總覽: what the branch does and why, no code ----
 var BIZ_RULES = G.rules || [];
-var HAS_OV = (G.features || []).length > 0 || BIZ_RULES.length > 0;
+var SCHEMA_CH = G.schemaChanges || [];
+var HAS_OV = (G.features || []).length > 0 || BIZ_RULES.length > 0 || SCHEMA_CH.length > 0;
 function ruleRef(id) { for (var i = 0; i < BIZ_RULES.length; i++) if (BIZ_RULES[i].id === id) return BIZ_RULES[i]; return null; }
 function idList(v) { return v == null || v === '' ? [] : [].concat(v); }
 // "為了／服務規則" links from a spine step or a column back to the rule it serves
@@ -290,6 +291,17 @@ function rulesCard() {
   }).join('') + '</div>';
   return d;
 }
+// 資料庫改動: every schema change, what breaks when it is not applied, and how to apply it
+function schemaCard() {
+  var d = document.createElement('section'); d.className = 'card'; d.id = 'ov-schema';
+  d.innerHTML = '<div class="prose"><h3>資料庫改動</h3><p class="meta">程式要跑起來，下面每一項都要先套用到資料庫。</p><table class="sp-t"><thead><tr><th>資料庫</th><th>改動</th><th>原因</th><th>沒套用會怎樣</th><th>怎麼套用</th><th>站</th></tr></thead><tbody>'
+    + SCHEMA_CH.map(function (x) {
+      var r = x.station && stationRef(x.station);
+      var st = r ? '<a href="#scenario" data-goto="s-' + h(x.station) + '"><span class="num">' + h(r.num) + '</span>' + h(r.s.title || x.station) + '</a>' : h(x.station || '');
+      return '<tr><td>' + inl(x.db || '') + '</td><td>' + inl(x.change || '') + '</td><td>' + inl(x.why || '') + '</td><td>' + inl(x.ifMissing || '') + '</td><td>' + inl(x.how || '') + '</td><td>' + st + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
+  return d;
+}
 function stationRef(id) {
   var out = null;
   (G.scenarios || []).forEach(function (sc) { (sc.stations || []).forEach(function (s) { if (s.id === id) out = { s: s, num: numbering(sc)[id] }; }); });
@@ -302,6 +314,7 @@ function viewOverview() {
     c.appendChild(rulesCard());
     toc += '<div class="grp">業務規則</div>' + BIZ_RULES.map(function (r) { return '<a href="#r-' + h(r.id) + '" data-jump="r-' + h(r.id) + '">' + h(r.id) + '. ' + h(r.rule || '') + '</a>'; }).join('');
   }
+  if (SCHEMA_CH.length) { c.appendChild(schemaCard()); toc += '<a href="#ov-schema" data-jump="ov-schema">資料庫改動</a>'; }
   if ((G.features || []).length) toc += '<div class="grp">功能</div>';
   var top = document.createElement('section'); top.className = 'card'; top.id = 'ov-top';
   // summary already shows in the header above the tabs; only the need is added here
