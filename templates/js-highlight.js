@@ -34,10 +34,23 @@ var KW = {
   sql: 'add alter and as asc begin by case check column constraint create cross database default delete desc distinct drop else end exists foreign from full group having if in index inner insert into is join key left like not null on or order outer primary references right select set table then top union unique update values view when where with go identity nvarchar varchar int bigint bit datetime2 uniqueidentifier',
   css: 'important media import keyframes supports font-face',
   ps: 'begin break catch class continue data do dynamicparam else elseif end exit filter finally for foreach from function if in param process return switch throw trap try until using var while echo fi then esac done local export',
-  yaml: 'true false null yes no on off'
+  yaml: 'true false null yes no on off',
+  go: 'break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var nil true false iota bool byte error int int8 int16 int32 int64 uint uint8 uint16 uint32 uint64 float32 float64 string rune any make new len cap append panic recover',
+  java: 'abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for if implements import instanceof int interface long native new null package private protected public return short static super switch synchronized this throw throws transient true false try void volatile while var record sealed permits yield fun val object companion data when is in out override open internal lateinit suspend def trait extends with match lazy implicit',
+  rs: 'as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f32 f64 bool char str String Vec Option Result Some None Ok Err',
+  c: 'auto break case char const continue default do double else enum extern float for goto if inline int long register return short signed sizeof static struct switch typedef union unsigned void volatile while bool true false nullptr class namespace template typename public private protected virtual override final new delete this throw try catch using operator friend explicit constexpr noexcept auto std include define ifdef ifndef endif pragma',
+  py: 'and as assert async await break class continue def del elif else except False finally for from global if import in is lambda None nonlocal not or pass raise return True try while with yield self cls match case',
+  rb: 'alias and begin break case class def defined do else elsif end ensure false for if in module next nil not or redo rescue retry return self super then true undef unless until when while yield require attr_accessor attr_reader private protected public',
+  php: 'abstract and array as break callable case catch class clone const continue declare default do echo else elseif empty enddeclare endfor endforeach endif endswitch endwhile extends final finally fn for foreach function global goto if implements include instanceof insteadof interface isset list match namespace new null or print private protected public readonly require return static switch throw trait try unset use var while yield true false self parent'
 };
 Object.keys(KW).forEach(function (k) { var o = {}; KW[k].split(' ').forEach(function (w) { o[w] = 1; o[w.toUpperCase()] = k === 'sql' ? 1 : o[w.toUpperCase()]; }); KW[k] = o; });
-var EXT = { cs: 'cs', ts: 'js', tsx: 'js', js: 'js', mjs: 'js', cjs: 'js', jsx: 'js', json: 'json', sql: 'sql', css: 'css', scss: 'css', less: 'css', html: 'xml', htm: 'xml', xml: 'xml', csproj: 'xml', props: 'xml', config: 'xml', vue: 'xml', svg: 'xml', yml: 'yaml', yaml: 'yaml', md: 'md', ps1: 'ps', psm1: 'ps', sh: 'ps', bash: 'ps' };
+var EXT = { cs: 'cs', ts: 'js', tsx: 'js', js: 'js', mjs: 'js', cjs: 'js', jsx: 'js', json: 'json', sql: 'sql', css: 'css', scss: 'css', less: 'css', html: 'xml', htm: 'xml', xml: 'xml', csproj: 'xml', props: 'xml', config: 'xml', vue: 'xml', svg: 'xml', yml: 'yaml', yaml: 'yaml', md: 'md', ps1: 'ps', psm1: 'ps', sh: 'ps', bash: 'ps',
+  go: 'go', java: 'java', kt: 'java', kts: 'java', scala: 'java', groovy: 'java', gradle: 'java', rs: 'rs',
+  c: 'c', h: 'c', cc: 'c', cpp: 'c', cxx: 'c', hh: 'c', hpp: 'c', hxx: 'c', py: 'py', rb: 'rb', php: 'php',
+  svelte: 'xml', astro: 'xml', cshtml: 'xml', razor: 'xml', erb: 'xml', jsp: 'xml', twig: 'xml', toml: 'yaml' };
+// C-family rules shared by Go, Java/Kotlin, Rust, C/C++ and PHP; Python and Ruby use # comments
+var CLIKE = [['com', /\/\/.*|\/\*.*?\*\/|\/\*.*$/], ['str', /`[^`]*`?|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/], ['attr', /@[A-Za-z_]\w*|#!?\[[^\]]*\]|^\s*#\s*\w+/], ['num', /\b\d[\d_.]*(?:[a-zA-Z]\w*)?\b|\b0x[\da-fA-F_]+\b/], ['w', /\$?[A-Za-z_]\w*/]];
+var HASHY = [['com', /#.*/], ['str', /"""[^]*?(?:"""|$)|'''[^]*?(?:'''|$)|[rbfRBF]?"(?:[^"\\]|\\.)*"|[rbfRBF]?'(?:[^'\\]|\\.)*'/], ['attr', /@[A-Za-z_][\w.]*|:[A-Za-z_]\w*/], ['num', /\b\d[\d_.]*\b/], ['w', /[A-Za-z_]\w*[?!]?/]];
 var RULES = {
   cs: [['com', /\/\/.*|\/\*.*?\*\/|\/\*.*$/], ['str', /\$?@?"(?:[^"\\]|\\.|"")*"|'(?:[^'\\]|\\.)'/], ['attr', /\[[A-Z]\w*(?:\([^\]]*\))?\]/], ['num', /\b\d[\d_.]*(?:[fFdDmMlLuU]+)?\b|\b0x[\da-fA-F]+\b/], ['w', /[A-Za-z_]\w*/]],
   js: [['com', /\/\/.*|\/\*.*?\*\/|\/\*.*$/], ['str', /`(?:[^`\\]|\\.)*`?|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/], ['attr', /@[A-Za-z_]\w*/], ['num', /\b\d[\d_.]*\b|\b0x[\da-fA-F]+\b/], ['w', /[A-Za-z_$][\w$]*/]],
@@ -47,8 +60,11 @@ var RULES = {
   json: [['attr', /"(?:[^"\\]|\\.)*"(?=\s*:)/], ['str', /"(?:[^"\\]|\\.)*"/], ['num', /-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/], ['kw', /\b(?:true|false|null)\b/]],
   yaml: [['com', /#.*/], ['str', /"(?:[^"\\]|\\.)*"|'[^']*'/], ['attr', /^\s*-?\s*[\w.-]+(?=:)/], ['num', /\b\d+(?:\.\d+)?\b/], ['w', /[A-Za-z_]\w*/]],
   md: [['kw', /^#{1,6}\s.*/], ['str', /`[^`]+`/], ['attr', /\[[^\]]*\]\([^)]*\)/]],
-  ps: [['com', /#.*/], ['str', /"(?:[^"`\\]|`.|\\.)*"|'[^']*'/], ['attr', /\$[A-Za-z_{][\w:}]*/], ['num', /\b\d+\b/], ['w', /[A-Za-z_][\w-]*/]]
+  ps: [['com', /#.*/], ['str', /"(?:[^"`\\]|`.|\\.)*"|'[^']*'/], ['attr', /\$[A-Za-z_{][\w:}]*/], ['num', /\b\d+\b/], ['w', /[A-Za-z_][\w-]*/]],
+  go: CLIKE, java: CLIKE, rs: CLIKE, c: CLIKE, php: CLIKE, py: HASHY, rb: HASHY
 };
+// languages whose Capitalized words are types
+var TYPED = { cs: 1, js: 1, go: 1, java: 1, rs: 1, c: 1, php: 1, py: 1, rb: 1 };
 function langOf(path) {
   var m = /\.([A-Za-z0-9]+)$/.exec(path || ''); return m ? EXT[m[1].toLowerCase()] : null;
 }
@@ -68,7 +84,7 @@ function tokenize(s, lang) {
     var kind = rules[bi][0];
     if (kind === 'w') {
       if (kw[best]) kind = 'kw';
-      else if (lang === 'cs' && /^[A-Z][a-z]/.test(best) || lang === 'js' && /^[A-Z][a-z]/.test(best)) kind = 'type';
+      else if (TYPED[lang] && /^[A-Z][a-z]/.test(best)) kind = 'type';
       else { plain += best; i += best.length; continue; }
     }
     flush(); out.push({ c: kind, s: best }); i += best.length;
