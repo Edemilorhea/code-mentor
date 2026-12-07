@@ -39,10 +39,12 @@ function schemaHtml(f) {
       + (t.columns.length ? colTable(t) : '') + '</div>';
   }).join('') + '</div>';
 }
+var CARD_TXT = { 'N:1': '多對一', '1:1': '一對一' }; // same as CARD_TXT in lib/efsnapshot.mjs
+function junctionNote(t) { return t.junction ? '<div class="meta">關聯表：' + h(t.junction[0]) + ' 多對多 ' + h(t.junction[1]) + '</div>' : ''; }
 function colTable(t) {
   return '<table class="cols"><tr><th>欄位</th><th>型別</th><th>Nullable</th><th>MaxLength</th><th>異動</th></tr>' + t.columns.map(function (c) {
     return '<tr><td><code>' + h(c.name) + '</code>' + (t.pks.indexOf(c.name) >= 0 ? ' PK' : '') + '</td><td>' + h(c.type) + '</td><td>' + (c.nullable == null ? '' : c.nullable ? '是' : '否') + '</td><td>' + (c.maxLength == null ? '' : c.maxLength) + '</td><td>' + h(c.change) + (c.from ? '（原 ' + h(c.from) + '）' : '') + '</td></tr>';
-  }).join('') + (t.fks.length || t.indexes.length ? '<tr><td colspan="5" class="meta">' + t.fks.map(function (k) { return 'FK ' + h(k.column) + ' → ' + h(k.toTable); }).concat(t.indexes.map(function (x) { return (x.unique ? 'UNIQUE ' : '') + '索引 ' + h(x.name) + ' (' + h(x.columns.join(', ')) + ') ' + h(x.change); })).join('；') + '</td></tr>' : '') + '</table>';
+  }).join('') + (t.fks.length || t.indexes.length ? '<tr><td colspan="5" class="meta">' + t.fks.map(function (k) { return 'FK ' + h(k.column) + ' → ' + h(k.toTable) + (CARD_TXT[k.card] ? '（' + CARD_TXT[k.card] + '）' : ''); }).concat(t.indexes.map(function (x) { return (x.unique ? 'UNIQUE ' : '') + '索引 ' + h(x.name) + ' (' + h(x.columns.join(', ')) + ') ' + h(x.change); })).join('；') + '</td></tr>' : '') + '</table>';
 }
 function mappingHtml(f) {
   var g = (G.files || {})[f.path] || {};
@@ -284,7 +286,7 @@ function viewTables() {
       + (t.entity ? '<div><b>Entity</b> <span class="v"><code>' + h(t.entity) + '</code></span></div>' : '')
       + (t.database ? '<div><b>資料庫</b> <span class="v">' + h(t.database) + '</span></div>' : '')
       + (t.db ? '<div><b>DbContext</b> <span class="v">' + h(t.db) + '</span></div>' : '')
-      + '</div>' + links
+      + '</div>' + junctionNote(t) + links
       + (t.purpose ? md(t.purpose) : '')
       + (used.length ? dbCols(used) : '')
       + (rest.length ? '<details class="dbrest"><summary>其他 ' + rest.length + ' 個欄位</summary>' + dbCols(rest) + '</details>' : '') + '</div>';
@@ -296,7 +298,7 @@ function viewTables() {
     mg.innerHTML = '<div class="prose"><h3>這次結構變更（由 migration 推出）</h3><p class="meta">和上面「這個功能用到的資料表」不同：這裡只列這次 migration 新增、修改或刪除的表與欄位。</p></div>' + erBox(G.erSvg) + (G.erTables || []).map(function (t) {
       // the reason comes from schemaChanges[].table (check warns when a changed table has none)
       var why = (t.reasons || []).map(function (x) { return (x.why ? '<div><b>原因</b> <span class="v">' + inl(x.why) + '</span></div>' : '') + (x.ifMissing ? '<div><b>沒套用會怎樣</b> <span class="v">' + inl(x.ifMissing) + '</span></div>' : ''); }).join('');
-      return '<div class="prose"><b>' + h(t.name) + '</b> <span class="chip neutral">' + h(t.change) + '</span>' + (why ? '<div class="three">' + why + '</div>' : '') + colTable(t) + '</div>';
+      return '<div class="prose"><b>' + h(t.name) + '</b> <span class="chip neutral">' + h(t.change) + '</span>' + junctionNote(t) + (why ? '<div class="three">' + why + '</div>' : '') + colTable(t) + '</div>';
     }).join('');
     c.appendChild(mg); toc += '<a href="#tables-mig" data-jump="tables-mig">這次結構變更</a>';
   }
@@ -873,6 +875,19 @@ window.addEventListener('resize', spySoon);
 $main.innerHTML = head(); syncSeg();
 // the layer selector sits bottom-left with the settings button, so it is reachable without scrolling up
 document.getElementById('dset').insertAdjacentHTML('afterbegin', layerSelect());
+// the bottom-left band: the sidebar list stops above it (--set-h); the chevron folds it to the settings button (dg.setmin)
+(function () {
+  var set = document.getElementById('dset'), btn = set.querySelector('[data-ui=setmin]'), root = document.documentElement;
+  var measure = function () { root.style.setProperty('--set-h', set.offsetHeight + 'px'); };
+  var apply = function (min) {
+    root.classList.toggle('set-min', min);
+    btn.title = min ? '展開檢視與收合按鈕' : '收合檢視與收合按鈕，只留顯示設定'; btn.setAttribute('aria-label', btn.title);
+    btn.setAttribute('aria-expanded', min ? 'false' : 'true'); measure();
+  };
+  apply(lsGet('dg.setmin', '') === '1');
+  btn.addEventListener('click', function () { var min = !root.classList.contains('set-min'); lsSet('dg.setmin', min ? '1' : ''); apply(min); });
+  if (window.ResizeObserver) new ResizeObserver(measure).observe(set); else window.addEventListener('resize', measure);
+})();
 window.addEventListener('hashchange', render);
 render();
 if (io === null) BLOCKS.forEach(function (b) { fillBlock(b); });

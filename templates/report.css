@@ -77,6 +77,15 @@ b,strong{font-weight:600;color:var(--fg)}
 @media(min-width:1160px){:root:not(.toc-off) .dg-set>.pb{width:calc(var(--toc-w) + var(--gutter) - 24px)}}
 @media(max-width:1159.98px){.dg-set>.pb{max-width:calc(100vw - 2*var(--gutter))}}
 .toc-off .dg-set>.pb{max-width:calc(100vw - 2*var(--gutter))}
+/* sidebar open: the controls get their own band at the foot of the sidebar, so the list never runs under them;
+   the sidebar list ends above the band (--set-h is measured by js-app.js). The chevron folds the band to the settings button only. */
+@media(min-width:1160px){:root:not(.toc-off) .dg-set{left:0;bottom:0;width:calc(var(--toc-w) + var(--gutter));padding:14px 12px;box-sizing:border-box;background:var(--side);border-top:1px solid var(--line);border-right:1px solid var(--line)}
+:root:not(.toc-off) .dg-toc{padding-bottom:calc(var(--set-h,150px) + 16px)}}
+.dg-set>.smin{display:none}
+@media(min-width:1160px){:root:not(.toc-off) .dg-set>.smin{display:inline-flex;position:absolute;top:-12px;right:12px;width:auto;min-width:0;height:22px;padding:0 6px;border-radius:11px}}
+.dg-set>.smin svg{width:14px;height:14px;transition:transform .15s}
+.set-min .dg-set>.smin svg{transform:rotate(180deg)}
+.set-min .dg-set>.layer,.set-min .dg-set>.pb{display:none}
 .dg-set .pnl{position:absolute;left:0;bottom:calc(100% + 8px);width:min(300px,calc(100vw - 2*var(--gutter)));max-height:calc(100vh - 170px);overflow:auto;padding:8px 14px 12px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);box-shadow:0 12px 36px rgba(0,0,0,.4)}
 .dg-set .pnl[hidden]{display:none}
 .dg-set .ph{font:600 var(--fs-xs)/1.3 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin:10px 0 2px}
