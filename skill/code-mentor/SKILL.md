@@ -21,7 +21,7 @@ allowed-tools: Bash(code-mentor *)
 
 | 什麼時候 | 讀哪一份 | 內容 |
 |---|---|---|
-| 流程第 2 步（每次） | `references/plan.md` | 站的結構、覆蓋、預設讀者、callout、句子規則；`guide.json` 的骨架欄位 |
+| 流程第 2 步（每次） | `references/plan.md` | 站的結構、覆蓋、預設讀者、callout、寫法（語氣、組織、句子）；`guide.json` 的骨架欄位 |
 | 模組模式（`collect` 用了 `--module`／`--module-mr`）：流程第 2 步，和 `plan.md` 一起 | `references/module.md` | 模組的站順序、欄位改寫法、長檔案的區塊 |
 | `collect` 的表格有 migration 或產生檔（旗標 gen） | `references/migration.md` | 產生檔的 `explain`、`mapping` |
 | 內容大腦選到路徑 A 或 B | `references/brain.md` | 怎麼用 tutor／review skill |
