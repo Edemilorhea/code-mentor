@@ -103,8 +103,9 @@ function sz(k, text, val, tip) {
 document.addEventListener('click', function (e) {
   var t = e.target.closest && e.target.closest('[data-sz]'); if (!t) return;
   var d = +t.dataset.d;
-  if (t.dataset.sz === 'ui') setUi(d ? UI + d * 0.05 : 1); else setCodeFs(d ? CODEFS + d : 14);
-  t.parentNode.querySelector('.v').textContent = t.dataset.sz === 'ui' ? Math.round(UI * 100) + '%' : CODEFS + 'px';
+  var k = t.dataset.sz;
+  if (k === 'ui') setUi(d ? UI + d * 0.05 : 1); else if (k === 'noteop') setNoteOp(d ? NOTEOP + d * 0.1 : 1); else setCodeFs(d ? CODEFS + d : 14);
+  t.parentNode.querySelector('.v').textContent = k === 'ui' ? Math.round(UI * 100) + '%' : k === 'noteop' ? Math.round(NOTEOP * 100) + '%' : CODEFS + 'px';
 });
 // the 預設收合 list stays open across panel re-renders while the page is open
 var FR_OPEN = false;
@@ -117,6 +118,10 @@ function panelHtml() {
     // one row that opens the 12 role switches; the summary names what is folded now
     + '<details class="frd"' + (FR_OPEN ? ' open' : '') + '><summary title="選哪幾類檔案一開始就收合；切換時畫面上的同類檔案也馬上收合或展開。記在這個瀏覽器。"><span class="tx">預設收合</span><span class="n">' + h(Object.keys(FOLD_ROLES).join('、') || '無') + '</span></summary>'
     + ROLES.map(function (r, i) { return sw('set-fr-' + i, !!FOLD_ROLES[r[0]], '<span class="rt" style="--c:' + r[1] + '">' + h(r[0]) + '</span>', '打開：這類檔案馬上收合，以後開報告也收合；關閉：馬上展開'); }).join('') + '</details>'
+    + '<div class="ph">說明區塊</div>'
+    + '<div class="sz kset" title="程式碼中間的說明：顯示＝全部展開；收合＝只留標題，滑鼠移上去展開；隱藏＝不顯示。快捷鍵 i 依序切換。記在這個瀏覽器。"><span>顯示方式</span><span class="ctl" role="group" aria-label="說明區塊顯示方式">'
+    + NOTE_MODES.map(function (m) { return '<button type="button" data-notes="' + m + '" aria-pressed="' + (NOTES === m) + '">' + NOTE_NAME[m] + '</button>'; }).join('') + '</span></div>'
+    + sz('noteop', '透明度', Math.round(NOTEOP * 100) + '%', '說明區塊的不透明度，30%～100%；滑鼠移上去時恢復 100%')
     + '<div class="ph">文字大小</div>'
     + sz('ui', '介面文字', Math.round(UI * 100) + '%', '標題、說明、側欄、按鈕；不含程式碼')
     + sz('code', '所有程式碼', CODEFS + 'px', '一次調整所有 diff 的字級；工具列的 A− A+ 只調整單一檔案')
@@ -131,7 +136,8 @@ function panelHtml() {
 // key set buttons: only their pressed state changes; rebuilding the panel here would make this same click
 // look like a click outside the panel and close it
 document.addEventListener('click', function (e) {
-  var t = e.target.closest && e.target.closest('[data-keys],[data-keyhelp]'); if (!t) return;
+  var t = e.target.closest && e.target.closest('[data-keys],[data-keyhelp],[data-notes]'); if (!t) return;
+  if (t.dataset.notes) { setNotes(t.dataset.notes); t.parentNode.querySelectorAll('[data-notes]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === t)); }); return; }
   if (t.hasAttribute('data-keyhelp')) { keyHelp(true); return; }
   setKeys(t.dataset.keys);
   t.parentNode.querySelectorAll('[data-keys]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === t)); });

@@ -384,6 +384,24 @@ function setCodeFs(v) {
   BLOCKS.forEach(function (b) { b.style.removeProperty('--fs-code'); });
   applySizes(); window.dispatchEvent(new Event('resize'));
 }
+// Note rows between the code lines (td.nt): one page-wide display mode and an opacity, both kept per browser.
+// show = as written; peek = each note folds to its header line and opens while the pointer (or focus) is on it;
+// hide = note rows are not shown at all. The opacity dims the notes so the code stays in front; hover shows them at full.
+var NOTE_MODES = ['show', 'peek', 'hide'], NOTE_NAME = { show: '顯示', peek: '收合', hide: '隱藏' };
+var NOTES = NOTE_MODES.indexOf(lsGet('dg.notes', '')) > 0 ? lsGet('dg.notes', '') : 'show';
+var NOTEOP = Math.min(1, Math.max(0.3, parseFloat(lsGet('dg.noteop', '')) || 1));
+function applyNotes() {
+  var r = document.documentElement;
+  r.classList.toggle('notes-peek', NOTES === 'peek'); r.classList.toggle('notes-hide', NOTES === 'hide');
+  r.style.setProperty('--note-op', String(NOTEOP));
+}
+applyNotes();
+function setNotes(m) {
+  NOTES = NOTE_MODES.indexOf(m) >= 0 ? m : 'show'; lsSet('dg.notes', NOTES === 'show' ? '' : NOTES);
+  applyNotes(); window.dispatchEvent(new Event('resize'));
+}
+function cycleNotes() { setNotes(NOTE_MODES[(NOTE_MODES.indexOf(NOTES) + 1) % NOTE_MODES.length]); }
+function setNoteOp(v) { NOTEOP = Math.round(Math.min(1, Math.max(0.3, v)) * 10) / 10; lsSet('dg.noteop', NOTEOP === 1 ? '' : String(NOTEOP)); applyNotes(); }
 function setUi(v) { UI = Math.round(Math.min(1.4, Math.max(0.9, v)) * 100) / 100; lsSet('dg.ui', UI === 1 ? '' : String(UI)); applySizes(); }
 function mkBlock(ref, notes, opts) {
   var r = resolve(ref); if (!r) return null;
@@ -654,6 +672,8 @@ var KEYSET = lsGet('dg.keys', '') === 'vim' ? 'vim' : 'std', setKeys = function 
     q('[data-tb=mode]').disabled = MOD; // module mode is single column only
     lab('full', fullOf(cur) ? '只看重點' : '看完整', fullOf(cur) ? '◎' : '▣');
     lab('wrap', wrapOf(cur) ? '不換行' : '自動換行', wrapOf(cur) ? '→' : '↩');
+    lab('notes', '說明：' + NOTE_NAME[NOTES], NOTES === 'show' ? '✎' : NOTES === 'peek' ? '…' : '⊘');
+    q('[data-tb=notes]').classList.toggle('on', NOTES !== 'show');
     lab('u20', '↑20', '↑'); lab('uall', '↑全部', '⇈'); lab('d20', '↓20', '↓'); lab('dall', '↓全部', '⇊');
     lab('c20', '收回20', '−'); lab('call', '全部收回', '⊖');
     var up = !!gapRow(cur, -1), dn = !!gapRow(cur, 1);
@@ -769,6 +789,7 @@ var KEYSET = lsGet('dg.keys', '') === 'vim' ? 'vim' : 'std', setKeys = function 
     else if (a === 'mode') cur.querySelector('.tg').click();
     else if (a === 'full') cur.querySelector('.fv').click();
     else if (a === 'wrap') { cur._wrap = !wrapOf(cur); cur.classList.toggle('wrapall', cur._wrap); sxFit(cur); }
+    else if (a === 'notes') { cycleNotes(); if (typeof syncSeg === 'function') syncSeg(); }
     else if (a === 'fsv') setFs(CODEFS);
     else if (a === 'fs-' || a === 'fs+') setFs(Math.min(24, Math.max(10, fsOf(cur) + (a === 'fs+' ? 1 : -1))));
     else if (a === 'u20' || a === 'uall') return expand(-1, a === 'uall');
@@ -829,6 +850,8 @@ var KEYSET = lsGet('dg.keys', '') === 'vim' ? 'vim' : 'std', setKeys = function 
     K('mode', '顯示', '並排／單欄', 's'),
     K('full', '顯示', '看完整檔案／只看重點', 'a'),
     K('wrap', '顯示', '長行自動換行', 'w'),
+    // works without a current card: the mode is page-wide
+    K('notes', '顯示', '說明區塊：顯示 → 收合 → 隱藏', 'i', null, function () { cycleNotes(); if (typeof syncSeg === 'function') syncSeg(); update(); }),
     K('u20', '顯示', '展開上方摺疊 20 行', 'u'),
     K('uall', '顯示', '展開上方整段摺疊', 'U'),
     K('d20', '顯示', '展開下方摺疊 20 行', 'd'),
