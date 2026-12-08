@@ -471,7 +471,7 @@ function viewSpine() {
     if (s.svg || s.diagramFile) t += '<div class="ct">流程圖</div>' + (s.svg ? erBox(s.svg) : '') + dfileLink(s);
     var steps = s.steps || [];
     if (steps.length) {
-      t += '<div class="ct">步驟</div><table class="sp-t"><thead><tr><th>#</th><th>檔案</th><th>做什麼</th><th>寫入</th><th>出處</th></tr></thead><tbody>'
+      t += '<div class="ct">步驟</div><table class="sp-t fx"><colgroup><col style="width:2.6em"><col style="width:24%"><col><col style="width:25%"><col style="width:8.5em"></colgroup><thead><tr><th>#</th><th>檔案</th><th>做什麼</th><th>寫入</th><th>出處</th></tr></thead><tbody>'
         + steps.map(function (st, k) {
           var r = st.file && refFile(st.file), fname = r ? r.path.slice(r.path.lastIndexOf('/') + 1) : (st.file || '');
           var sr = st.station && stationRef(st.station);
@@ -482,11 +482,11 @@ function viewSpine() {
         }).join('') + '</tbody></table>';
     }
     if ((s.example || []).length) {
-      t += '<div class="ct">一筆範例資料</div>' + (s.exampleCase ? '<p>' + inl(s.exampleCase) + '</p>' : '') + '<table class="sp-t"><thead><tr><th>表</th><th>新增／修改</th><th>這一列</th><th>串到</th><th>出處</th></tr></thead><tbody>'
+      t += '<div class="ct">一筆範例資料</div>' + (s.exampleCase ? '<p>' + inl(s.exampleCase) + '</p>' : '') + '<table class="sp-t fx"><colgroup><col style="width:20%"><col style="width:6.5em"><col><col style="width:24%"><col style="width:8.5em"></colgroup><thead><tr><th>表</th><th>新增／修改</th><th>這一列</th><th>串到</th><th>出處</th></tr></thead><tbody>'
         + s.example.map(function (r) { return '<tr><td><code>' + h(r.table) + '</code></td><td>' + h(r.op || '') + '</td><td>' + inl(r.row || '') + '</td><td>' + inl(r.link || '') + '</td><td>' + srcCell(r) + '</td></tr>'; }).join('') + '</tbody></table>';
     }
     if ((s.failure || []).length) {
-      t += '<div class="ct">失敗路徑</div><table class="sp-t"><thead><tr><th>哪一步失敗</th><th>會留下什麼</th><th>怎麼補救</th><th>出處</th></tr></thead><tbody>'
+      t += '<div class="ct">失敗路徑</div><table class="sp-t fx"><colgroup><col style="width:26%"><col><col style="width:30%"><col style="width:8.5em"></colgroup><thead><tr><th>哪一步失敗</th><th>會留下什麼</th><th>怎麼補救</th><th>出處</th></tr></thead><tbody>'
         + s.failure.map(function (f) { return '<tr><td>' + inl(f.when || '') + '</td><td>' + inl(f.leaves || '') + '</td><td>' + inl(f.fix || '') + '</td><td>' + srcCell(f) + '</td></tr>'; }).join('') + '</tbody></table>';
     }
     if (s.recall) t += '<details class="recall"><summary><b>重述題</b>：' + inl(s.recall) + '</summary>' + (s.recallAnswer ? md(s.recallAnswer) : '<p>回到上面的步驟表與範例資料對答案。</p>') + '</details>';

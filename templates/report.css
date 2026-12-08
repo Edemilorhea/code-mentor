@@ -390,9 +390,13 @@ table.sp-t{width:100%;border-collapse:collapse;font-size:calc(14px*var(--ui));ma
 table.sp-t th,table.sp-t td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 table.sp-t th{font:600 var(--fs-xs)/1.4 var(--font-sans);color:var(--muted);background:var(--sunken);white-space:nowrap}
 table.sp-t td.n{color:var(--faint);font-family:var(--font-mono);width:2em}
-table.sp-t code{white-space:nowrap}
+/* every cell wraps: a long file name or a long list of tables must not push the other columns to a sliver */
+table.sp-t td{overflow-wrap:anywhere}
+table.sp-t code{white-space:normal}
 table.sp-t .mod{color:var(--faint);font-size:var(--fs-xs)}
-table.sp-t .wr{color:var(--decide);white-space:nowrap}
+table.sp-t .wr{color:var(--decide)}
+/* fixed column widths (set by a colgroup), so one long cell cannot take the width of the others */
+table.sp-t.fx{table-layout:fixed}
 table.sp-t .go,table.sp-t .src{white-space:nowrap;font-size:var(--fs-xs)}
 .recall{margin-top:16px;padding:10px 14px;border:1px dashed var(--line-strong);border-radius:8px}
 .recall summary{cursor:pointer}
