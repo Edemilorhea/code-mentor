@@ -13,7 +13,8 @@ const USAGE = `code-mentor — 把 git diff 或一個模組的完整程式，轉
   code-mentor collect --module <路徑,…> [--module-mr <iid,…> [--remote origin] [--target <branch>]] [--at <ref>] [--include-ignored] [--new]
                                          （模組模式：讀模組目前的完整檔案；不可與 --mr、--range、--base 並用）
   code-mentor show <fileId|hunkId|path> [--dir <dir>]
-  code-mentor check [--dir <dir>]
+  code-mentor check [--dir <dir>] [--stations s1,s2]
+                                         （--stations：只列這幾站與它們引用的檔案的訊息；平行寫站的寫手用）
   code-mentor build [--dir <dir>] [--out <dir>] [--draft] [--force]
                                          （--draft：還沒寫的站不算錯誤，報告頂端標「草稿」；給確認功能總覽用）
   code-mentor serve [--dir <dir>] [--port <n>] [--out <dir>]   （本機預覽，guide.json 存檔就自動更新）
@@ -52,7 +53,7 @@ async function main() {
   switch (cmd) {
     case 'collect': emit(runCollect(opts, process.cwd())); break;
     case 'show': emit(runShow(pos[0], process.cwd(), opts.dir)); break;
-    case 'check': emit(runCheck(process.cwd(), opts.dir)); break;
+    case 'check': emit(runCheck(process.cwd(), opts.dir, opts.stations)); break;
     case 'build': emit(runBuild(opts, process.cwd())); break;
     case 'serve': serve(opts, process.cwd()); break;
     case 'agent': {

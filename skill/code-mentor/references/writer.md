@@ -19,7 +19,9 @@
    1. `code-mentor show <hunk id 或檔案 id> --dir <工作資料夾>`：只看這一站的程式。
    2. 依 `station.md` 把這一站一次寫完：`situation`、`purpose`、`did`、`change`、`chain`、callout、`notes`。`did` 寫讀者看得到的結果，程式名稱放進註解。
    3. 寫進 `<工作資料夾>/stations/<站 id>.json`（一站一個檔，檔名就是站 id）。寫完不要再 `show` 這一站。
-3. 全部寫完，跑 `code-mentor check --dir <工作資料夾>`，只處理和你的站有關的訊息（訊息開頭有站 id）。別組的站還沒寫完時，那些「還沒寫」的訊息不是你的事。
+3. 全部寫完，跑 `code-mentor check --dir <工作資料夾> --stations <你的站 id，逗號分隔>`。它只列出你的站和這些站引用的檔案的訊息，不必再接 `| Select-String` 篩選。修完再跑一次，到 0 錯誤為止。
+
+指令被拒（`Permission denied`）時，拿掉 `|` 後面的部分重試一次。**不要**因此改讀 `diff.json` 或原始檔：那樣看不到區塊編號，也不會被檢查。
 
 ## 站檔的格式
 

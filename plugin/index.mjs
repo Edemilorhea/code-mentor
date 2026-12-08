@@ -75,7 +75,7 @@ export default {
         i => runShow(i.ref, dir, i.dir));
 
       add('check', '檢查 guide.json 是否涵蓋 diff 並符合格式，回傳錯誤與警告。',
-        obj({ dir: dirArg }), i => runCheck(dir, i.dir));
+        obj({ dir: dirArg, stations: str('只列這幾站的訊息，逗號分隔（例：s1,s1a）；平行寫站的寫手用') }), i => runCheck(dir, i.dir, i.stations));
 
       add('build', '先 check，通過後在工作資料夾產生單檔離線 index.html 與 guide.md 並回傳路徑。',
         obj({ dir: dirArg, out: str('輸出目錄（預設就是工作資料夾）'), draft: bool('草稿：還沒寫的站不算錯誤，報告頂端標「草稿」；只在流程第 3.5 步確認功能總覽時用'), force: bool('check 有錯誤時仍強制 build') }),

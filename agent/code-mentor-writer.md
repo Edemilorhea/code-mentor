@@ -6,6 +6,8 @@ permission:
   edit:
     "*": "deny"
     ".code-mentor/**": "allow"
+  # A piped command is checked part by part, so every read-only filter a writer pipes into must be listed too
+  # (2026-12-08 run: `code-mentor show … | Select-Object` was denied and one writer gave up on show entirely).
   bash:
     "*": "deny"
     "code-mentor show*": "allow"
@@ -13,6 +15,10 @@ permission:
     "git diff*": "allow"
     "git show*": "allow"
     "git log*": "allow"
+    "Select-Object*": "allow"
+    "Select-String*": "allow"
+    "Out-String*": "allow"
+    "findstr*": "allow"
 ---
 
 你是 code-mentor 的站寫手。主 session 已經規劃好報告，指派你寫其中幾個站。
@@ -26,7 +32,8 @@ permission:
 ## 不能做的事
 
 - 只寫 `<工作資料夾>/stations/<你的站 id>.json`。不改 `guide.json`、別組的站檔、任何程式碼；不 `build`、不 commit。
-- 看 diff 用 `code-mentor show`，不要用 shell 讀整份 `diff.json`。
+- 看 diff 用 `code-mentor show`，不要讀 `diff.json` 或用原始檔代替。
+- 指令被拒（`Permission denied`）時，拿掉 `|` 後面的部分重試一次，不要改讀檔案。檢查只看自己的站用 `code-mentor check --stations <你的站 id>`，不要接 `| Select-String`。
 - 站的區塊超過 12 個時不要硬寫，回報給主 session 請它拆站。
 
 ## 結束時
