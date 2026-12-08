@@ -159,8 +159,11 @@ code-mentor 只負責 diff 的收集、渲染與覆蓋檢查。講解內容由�
 2. 讀本 skill 資料夾的 `references/plan.md`（站的結構、覆蓋、`guide.json` 的骨架欄位）。只讀一次。`collect` 的表格有 migration 或產生檔（旗標 gen）時，同時讀 `references/migration.md`。模組模式同時讀 `references/module.md`。
 3. **先寫規劃。** 只看 `collect` 的表格，把**所有檔案**按情境歸類：核心程式、接線、產生檔、其他變更。馬上把規劃寫進 `guide.json`：`title`、`need`、`depth`、每一站的 `id`／`title`／`hunks`（先填整檔 id，例如 `f13`；順序照 `references/plan.md`「站內順序」），`kinds`（前端／後端／資料模型），以及產生檔與雜訊的 `files[path].summary`／`skip`。每站先只留這三個欄位當骨架。這一步只對「從路徑看不出去向」的檔案用 `show`。
    - 規劃時**不要**讀 `guide.json` 的骨架（`collect` 新建的骨架是空的），也不要先 `show` 一批檔案：站的內容留到第 4 步，由寫那一站的人讀。
-   - 規劃寫完先跑一次 `check`，把「超過 12 個區塊」的站拆成子站（一個子站約 3～8 個區塊）。這是錯誤，不拆不能 build。**先拆好站，才開始寫內容**，否則寫完才拆要重寫。
-   同時寫**功能總覽**：`導讀`／`教學` 先寫 `rules`（業務規則，寫法在 `references/plan.md`），再寫 `summary`、`features`（每個功能的 `title`／`what`／`why`／`status`／`stations`）、`outOfScope`、`unknowns`。依據是 commit 訊息、MR 說明、`collect` 的表格；入口檔（畫面、Controller、API）看不出功能時才 `show` 它。不要為了這一步讀完整份 diff。功能用使用者看得見的行為描述，不寫類別或方法名。
+   - **分兩次存檔，不要在腦中想完整份才寫。** 第一次只寫站的清單：情境、站的 `id`／`title`／`parent`／`hunks`、`kinds`、產生檔的 `files`。存檔後馬上跑 `check`。第二次才寫下面的功能總覽與 `rules`。一次想完四十站加規則加功能，會花好幾分鐘只在思考。
+   - 規劃寫進 `guide.json` 之前，不要做 `ctx_reduce` 或其他整理對話的動作：每多一步，就要重新想一次整份規劃。
+   - 規格文件（SA、tech-spec）只在寫 `rules` 時讀，而且只讀業務規則、驗收條件那幾段：先列標題，再讀最多 2 段。不要讀完整份。
+   - 第一次存檔後的 `check`，把「超過 12 個區塊」的站拆成子站（一個子站約 3～8 個區塊）。這是錯誤，不拆不能 build。**先拆好站，才開始寫內容**，否則寫完才拆要重寫。
+   第二次存檔寫**功能總覽**：`導讀`／`教學` 先寫 `rules`（業務規則，寫法在 `references/plan.md`），再寫 `summary`、`features`（每個功能的 `title`／`what`／`why`／`status`／`stations`）、`outOfScope`、`unknowns`。依據是 commit 訊息、MR 說明、`collect` 的表格；入口檔（畫面、Controller、API）看不出功能時才 `show` 它。不要為了這一步讀完整份 diff。功能用使用者看得見的行為描述，不寫類別或方法名。
 3.5. **先給使用者確認功能總覽**（`概覽` 等級跳過）：跑 `code-mentor build --draft`（工具模式 `draft: true`），打開 HTML（只有「功能總覽」有內容，頂端標「草稿」），在回覆列出功能清單，問「功能有沒有缺或理解錯？確認後我再寫各站的 code 講解」。**停下來等回答**。這個確認**整份報告只問一次**：
    - 使用者指出缺漏或錯誤：先改 `features` 與站的規劃，然後直接寫第 4 步，不再問第二次。
    - 使用者的下一則訊息**沒有反對功能清單**（說好、說別的事、要你修報告畫面、開瀏覽器…）：算確認，接著寫第 4 步。不要因為他沒直接回答就繼續等。
@@ -183,7 +186,10 @@ code-mentor 只負責 diff 的收集、渲染與覆蓋檢查。講解內容由�
    
    沒有 subagent 時，站檔格式照樣可用：自己把每站寫成 `stations/<站 id>.json`，或照舊整份寫進 `guide.json`，兩種都行。
 
-4.5. `導讀`／`教學` 等級：所有站寫完後，讀 `references/spine.md`，為每個**會寫入資料**的使用者操作（新增、註銷…）寫一條 `spines`。這時各站已讀過，主線用站裡已知的事實組成；只為了 `ref` 或確認寫入哪張表才 `show` 單一 hunk。寫完把 `features[].spine` 連上。
+   **寫手跑的時候，主 session 不要閒著**：馬上做第 4.5、4.6 步（主線、資料表、`schemaChanges`；這幾項不依賴寫手的內容，只依賴規劃時已定的站與檔案）。寫手回來後再做下面的收尾。
+
+4.5. `導讀`／`教學` 等級：所有站寫完後（有平行寫手時，在寫手跑的時候就做，不要等），讀 `references/spine.md`，為每個**會寫入資料**的使用者操作（新增、註銷…）寫一條 `spines`。這時各站已讀過，主線用站裡已知的事實組成；只為了 `ref` 或確認寫入哪張表才 `show` 單一 hunk。寫完把 `features[].spines` 連上。
+4.55. `導讀`／`教學` 等級，**有 2 條以上主線時**：寫 `readingOrders`（「確認需求」default 和「修改程式」兩種，寫法在 `references/plan.md`「閱讀順序」），並把兩個以上功能的主線都走到的站標 `shared: true`。`check` 會列出漏掉的。
 4.6. `導讀`／`教學` 等級：讀 `references/tables.md`，從站的呼叫鏈追到 `DbContext`，把功能讀寫的每張表寫進 `tables`（有 `*ModelSnapshot.cs` 時用 `from`）；確定不讀寫資料表時填 `noTables`。
 5. 只有 `教學` 等級：讀 `references/logic.md`，挑出含決策、轉換或規則的核心方法，填 `logic`。一次寫一個 section，寫完就存檔。沒有這類方法（純接線、設定）時可以不填。
 6. `code-mentor check`：修到 0 個錯誤；它只檢查格式與覆蓋，不代表講解內容正確。抽查主要情境、產生檔說明與行註解，刪除套版或沒有證據的說法。中途想知道還有哪些檔案沒涵蓋，也跑 `check`，不要為此重讀 `guide.json`。
