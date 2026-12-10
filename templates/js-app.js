@@ -128,6 +128,7 @@ function panelHtml() {
     + '<div class="ph">版面</div>'
     + sw('set-tb', VIEW.tb === 'compact', '精簡工具列', '底部浮動工具列只顯示符號，滑鼠停留看說明')
     + sw('set-textw', TEXTW === 'fill', '文字填滿寬度', '關閉時內容置中，最寬 1240px')
+    + sw('set-stfold', STFOLD, '只展開目前的站', '依情境：開啟時只有讀到的那一站（含子站）是展開的，捲到下一站自動展開、前面的自動收合；關閉時全部展開，標題仍可點一下收合')
     + '<div class="ph">快捷鍵</div>'
     + '<div class="sz kset" title="一般版：方向鍵與 PageUp／PageDown；vim 版：h j k l f b。記在這個瀏覽器。"><span>按鍵</span><span class="ctl" role="group" aria-label="快捷鍵版本">'
     + ['std', 'vim'].map(function (k) { return '<button type="button" data-keys="' + k + '" aria-pressed="' + (KEYSET === k) + '">' + (k === 'vim' ? 'vim' : '一般') + '</button>'; }).join('')
@@ -163,6 +164,7 @@ document.addEventListener('change', function (e) {
   } else if (t.id === 'set-tb') { VIEW.tb = v ? 'compact' : 'full'; lsSet('dg.tb', v ? 'compact' : ''); window.dispatchEvent(new Event('resize')); }
   else if (/^set-fr-\d+$/.test(t.id)) { var rk = ROLES[+t.id.slice(7)][0]; setFoldRole(rk, v); setRoleOpen(rk, !v); var fn = t.closest('details').querySelector('summary .n'); fn.textContent = Object.keys(FOLD_ROLES).join('、') || '無'; }
   else if (t.id === 'set-textw') { TEXTW = v ? 'fill' : 'read'; lsSet('dg.textw', v ? '' : 'read'); applyTextW(); }
+  else if (t.id === 'set-stfold') { STFOLD = v; lsSet('dg.stfold', v ? '' : 'off'); if (cur === 'scenario') { cur = null; render(); } }
 });
 
 // ---- file labels: the file name, plus as many parent folders as it takes to tell same-named files apart ----
@@ -255,20 +257,102 @@ function linkStations(root) {
     n.parentNode.replaceChild(f, n);
   });
 }
+// 依情境: a group = a main station and its sub-stations. With STFOLD on (default; 顯示設定 → 只展開目前的站) only the group
+// being read is open; the others are one title line each. Scrolling to a group opens it, and groups that scrolled out of
+// view close again, unless the reader opened them by hand (TOUCH). The sidebar lists a group's sub-stations under their
+// main station, shown while the group is open.
+var STFOLD = lsGet('dg.stfold', '') !== 'off';
+var GROUPS = {}, GROUP_OF = {}, TOUCH = {}, ACTIVE = '';
+function eachSg(g, fn) { Array.prototype.forEach.call(document.querySelectorAll('.sg'), function (el) { if (el.dataset.g === g) fn(el); }); }
+function cardOf(id) { return document.getElementById('s-' + id); }
+function setCardShut(id, shut) {
+  var c = cardOf(id); if (!c || !c.classList.contains('fold')) return;
+  c.classList.toggle('shut', shut);
+  var hd = c.querySelector('.prose>h3'); if (hd) hd.setAttribute('aria-expanded', String(!shut));
+}
+function groupShut(g) { return (GROUPS[g] || []).every(function (id) { var c = cardOf(id); return !c || c.classList.contains('shut'); }); }
+function setGroup(g, open, touch) {
+  eachSg(g, function (el) { el.classList.toggle('shut', !open); var b = el.querySelector('.sgc'); if (b) b.setAttribute('aria-expanded', String(open)); });
+  if (!STFOLD && !touch) return; // with 只展開目前的站 off, only an explicit click folds the cards
+  (GROUPS[g] || []).forEach(function (id) { setCardShut(id, !open); if (touch) { if (open) TOUCH[id] = 1; else delete TOUCH[id]; } });
+}
+// 全部收合／展開 (the buttons above the list): every group, the way the reader asked, so auto-fold leaves them alone
+function setAllGroups(open) { keepAnchor(null, function () { Object.keys(GROUPS).forEach(function (g) { setGroup(g, open, true); }); }); if (!open) { TOUCH = {}; window.scrollTo(0, 0); } spySoon(); }
+document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-stall]'); if (b) setAllGroups(b.dataset.stall === 'open'); });
+// keep `el` where it is on screen while `fn` opens or closes things above it
+function keepAnchor(el, fn) {
+  var t0 = el ? el.getBoundingClientRect().top : 0; fn();
+  if (el) { var d = el.getBoundingClientRect().top - t0; if (Math.abs(d) > 1) window.scrollBy(0, d); }
+}
+function openGroupOf(sid) { var g = GROUP_OF[sid]; if (g) setGroup(g, true, false); }
+// the reader reached station `sid`: open its group, close the groups that are out of view
+function autoGroup(sid) {
+  var g = GROUP_OF[sid]; if (!g) return;
+  if (!STFOLD) { eachSg(g, function (el) { el.classList.remove('shut'); }); return; }
+  if (g === ACTIVE && !groupShut(g)) return;
+  ACTIVE = g;
+  var tb = document.querySelector('.tabbar'), top = tb ? tb.getBoundingClientRect().bottom : 0;
+  keepAnchor(cardOf(sid), function () {
+    setGroup(g, true, false);
+    Object.keys(GROUPS).forEach(function (o) {
+      var ids = GROUPS[o]; if (o === g || ids.some(function (id) { return TOUCH[id]; }) || groupShut(o)) return;
+      var a = cardOf(ids[0]), z = cardOf(ids[ids.length - 1]);
+      if (a && z && (z.getBoundingClientRect().bottom < top || a.getBoundingClientRect().top > window.innerHeight)) setGroup(o, false, false);
+    });
+  });
+}
+function toggleCard(c) {
+  var id = c.id.slice(2), shut = !c.classList.contains('shut');
+  setCardShut(id, shut); if (shut) delete TOUCH[id]; else TOUCH[id] = 1;
+  spySoon();
+}
+document.addEventListener('click', function (e) {
+  var hd = e.target.closest && e.target.closest('.card.fold>.prose>h3');
+  if (hd && !e.target.closest('a,button')) { toggleCard(hd.parentNode.parentNode); return; }
+  var b = e.target.closest && e.target.closest('[data-sg]'); if (!b) return;
+  var g = b.dataset.sg, sg = b.parentNode, open = sg.classList.contains('shut');
+  setGroup(g, open, true); spySoon();
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  var hd = e.target.closest && e.target.closest('.card.fold>.prose>h3');
+  if (hd && e.target === hd) { e.preventDefault(); toggleCard(hd.parentNode.parentNode); }
+});
 function viewScenario() {
   var c = document.createDocumentFragment(), toc = '';
   var hint = layerHint(); if (hint) c.appendChild(hint);
+  GROUPS = {}; GROUP_OF = {}; TOUCH = {}; ACTIVE = '';
+  var first = '';
+  var stools = document.createElement('div'); stools.className = 'tools';
+  stools.innerHTML = '站：<button type="button" data-stall="close">全部收合</button><button type="button" data-stall="open">全部展開</button><span class="meta">' + (STFOLD ? '捲到哪一站就展開哪一站，其他自動收合' : '') + '</span>';
+  c.appendChild(stools);
   ORD.scens.forEach(function (os) {
     var sc = os.sc, nums = numbering(sc), shown = os.stations.filter(stationInLayer);
     if (!shown.length) return;
+    var shownIds = {}; shown.forEach(function (s) { shownIds[s.id] = 1; });
     var t = document.createElement('h2'); t.className = 'sc-title'; t.id = 'sc-' + sc.id; t.textContent = (sc.title || sc.id) + (sc.actor ? '（' + sc.actor + '）' : ''); c.appendChild(t);
     toc += '<div class="grp">' + h(sc.title || sc.id) + '</div>';
+    var order = [], parts = {};
     shown.forEach(function (s) {
-      c.appendChild(stationCard({ s: s }, nums, sc));
+      var gid = s.parent && shownIds[s.parent] ? s.parent : s.id;
+      GROUP_OF[s.id] = gid; if (!GROUPS[gid]) { GROUPS[gid] = []; parts[gid] = { main: '', kids: '' }; order.push(gid); if (!first) first = gid; }
+      GROUPS[gid].push(s.id);
+      var card = stationCard({ s: s }, nums, sc);
+      card.classList.add('fold'); if (s.parent && gid !== s.id) card.classList.add('sub'); card.dataset.g = gid;
+      var hd = card.querySelector('.prose>h3');
+      if (hd) { hd.insertAdjacentHTML('afterbegin', '<span class="gcr" aria-hidden="true"></span>'); hd.tabIndex = 0; hd.setAttribute('role', 'button'); hd.title = '點一下收合／展開這一站'; }
+      c.appendChild(card);
       // number in its own column so a wrapped title lines up under the title, not under the number
-      toc += '<a class="st' + (s.parent ? ' sub' : '') + '" href="#s-' + h(s.id) + '" data-jump="s-' + h(s.id) + '"><span class="tn">' + h(nums[s.id]) + '.</span><span>' + h(s.title || s.id) + '</span></a>';
+      var a = '<a class="st' + (gid !== s.id ? ' sub' : '') + '" href="#s-' + h(s.id) + '" data-jump="s-' + h(s.id) + '"><span class="tn">' + h(nums[s.id]) + '.</span><span>' + h(s.title || s.id) + '</span></a>';
+      if (gid === s.id) parts[gid].main = a; else parts[gid].kids += a;
+    });
+    order.forEach(function (gid) {
+      var p = parts[gid], shut = STFOLD && gid !== first;
+      toc += p.kids ? '<div class="sg' + (shut ? ' shut' : '') + '" data-g="' + h(gid) + '">' + p.main + '<button type="button" class="sgc" data-sg="' + h(gid) + '" aria-expanded="' + !shut + '" title="收合／展開子站"></button><div class="sgk">' + p.kids + '</div></div>' : p.main;
     });
   });
+  ACTIVE = first;
+  if (STFOLD) Object.keys(GROUPS).forEach(function (g) { if (g !== first) GROUPS[g].forEach(function (id) { var cd = c.querySelector('#s-' + (window.CSS && CSS.escape ? CSS.escape(id) : id)); if (cd) { cd.classList.add('shut'); var hd = cd.querySelector('.prose>h3'); if (hd) hd.setAttribute('aria-expanded', 'false'); } }); });
   if (!(G.scenarios || []).some(function (s) { return (s.stations || []).length; })) { var e = document.createElement('p'); e.className = 'empty'; e.textContent = '尚未定義情境站。'; c.appendChild(e); }
   return { node: c, toc: toc };
 }
@@ -682,7 +766,8 @@ function viewFiles() {
   var c = document.createDocumentFragment(), toc = '';
   FWRAPS.length = 0;
   var tools = document.createElement('div'); tools.className = 'tools';
-  tools.innerHTML = '排序：<select id="fsort"><option value="kind">依類別</option><option value="path">依路徑</option><option value="size">依大小</option></select>';
+  tools.innerHTML = '排序：<select id="fsort"><option value="kind">依類別</option><option value="path">依路徑</option><option value="size">依大小</option></select>'
+    + (FSORT === 'size' ? '' : '　資料夾：<button type="button" data-ff="close" title="每一層資料夾都收合；之後展開某一層時，裡面的子資料夾仍是收合的">全部收合</button><button type="button" data-ff="open" title="每一層資料夾都展開">全部展開</button>');
   c.appendChild(tools);
   var hint = layerHint(); if (hint) c.appendChild(hint);
   var list = files.filter(function (f) { return inLayer(f.path, LAYER); });
@@ -771,6 +856,17 @@ function foldClick(e) {
 }
 document.addEventListener('click', foldClick);
 document.addEventListener('keydown', foldClick);
+// 全部收合／展開 the folders of the file tree: every level, not just the top. The state of each folder is stored, so after
+// 全部收合 a folder opened by hand shows its sub-folders still folded.
+function setAllFolds(shut) {
+  var keys = {};
+  Array.prototype.forEach.call(document.querySelectorAll('.tdir'), function (d) { keys[d.dataset.dk] = 1; });
+  if (shut) Object.keys(keys).forEach(function (k) { FOLD[k] = 1; }); else FOLD = {};
+  Array.prototype.forEach.call(document.querySelectorAll('.tdir'), function (d) { d.classList.toggle('shut', !!shut); });
+  if (shut) window.scrollTo(0, 0);
+  spySoon();
+}
+document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-ff]'); if (b) setAllFolds(b.dataset.ff === 'close'); });
 // a jump to a file inside folded folders opens them first
 function unfoldTo(el) {
   for (var d = el.parentNode; d && d.classList; d = d.parentNode) if (d.classList.contains('tdir') && d.classList.contains('shut')) setFold(d.dataset.dk, false);
@@ -863,7 +959,7 @@ function render() {
     var fs = document.getElementById('fsort'); if (fs) { fs.value = FSORT; fs.onchange = function () { FSORT = fs.value; lsSet('dg.fsort', FSORT); cur = null; render(); }; }
   }
   if (tab === 'files' && hs[1]) doJump(hs[1], hs[2], hs[3]);
-  else if (!hs[1] && hs[0] && !TAB_RE.test(hs[0])) { var el = document.getElementById(hs[0]); if (el) land(el); }
+  else if (!hs[1] && hs[0] && !TAB_RE.test(hs[0])) { var el = document.getElementById(hs[0]); if (/^s-/.test(hs[0])) openGroupOf(hs[0].slice(2)); if (el) land(el); }
   spySoon();
 }
 // Land a section just below the sticky tab bar. scrollIntoView alone put the heading under the bar, and diagrams
@@ -882,6 +978,7 @@ function land(el) {
 function scrollToId(id) {
   var el = document.getElementById(id);
   if (!el && showAll()) el = document.getElementById(id);
+  if (/^s-/.test(id)) openGroupOf(id.slice(2)); // a jump into a folded group opens it first
   if (el) land(el);
 }
 // switch tab now (not on the later hashchange) and land on the section
@@ -940,6 +1037,8 @@ function spy() {
   if (spyOn) spyOn.classList.remove('on');
   spyOn = on; if (!on) return;
   on.classList.add('on');
+  // reading position moved to another station: open its group, fold the groups left behind (依情境)
+  if (cur === 'scenario' && /^s-/.test(on.dataset.jump || '')) autoGroup(on.dataset.jump.slice(2));
   // keep the lit link inside the sidebar's own scroll area, clear of the bottom-left controls
   var r = on.getBoundingClientRect(), t = $toc.getBoundingClientRect();
   if (r.top < t.top + 40 || r.bottom > t.bottom - 140) $toc.scrollTop += r.top - t.top - t.height / 3;

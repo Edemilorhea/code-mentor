@@ -159,6 +159,25 @@ a.stl{color:var(--accent);text-decoration:underline dotted;text-underline-offset
 .dg-toc a.st:not(.sub){margin-top:10px;color:var(--fg);font-weight:500}
 .dg-toc .grp+a.st:not(.sub){margin-top:2px}
 .dg-toc a.st.sub{margin-left:14px;padding-left:12px;border-left-color:var(--line)}
+/* 依情境: a main station with sub-stations is a group (.sg): the caret at its right folds the sub-station list */
+.dg-toc .sg{position:relative;margin-top:10px}.dg-toc .sg>a.st:not(.sub){margin-top:0;padding-right:30px}
+.dg-toc .grp+.sg{margin-top:2px}
+.dg-toc .sgc{position:absolute;top:2px;right:4px;width:24px;height:24px;border:0;border-radius:6px;background:transparent;color:var(--faint);cursor:pointer;padding:0}
+.dg-toc .sgc:hover{background:var(--sunken);color:var(--fg)}
+.dg-toc .sgc::before{content:"";display:block;width:6px;height:6px;margin:6px auto 0;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);transition:transform .12s}
+.dg-toc .sg.shut>.sgc::before{transform:rotate(-45deg);margin-top:8px}
+.dg-toc .sg.shut>.sgk{display:none}
+/* the station cards: heading is the fold handle; a folded card keeps only the heading line */
+.card.fold>.prose>h3{cursor:pointer;display:flex;align-items:baseline;gap:.4em;flex-wrap:wrap}
+.card.fold>.prose>h3:focus-visible{outline:2px solid var(--accent-fill);outline-offset:3px;border-radius:4px}
+.card.fold>.prose>h3 .gcr{flex:none;display:inline-block;width:7px;height:7px;margin-right:.45em;border:solid var(--muted);border-width:0 1.6px 1.6px 0;transform:rotate(45deg) translateY(-3px);transition:transform .12s}
+.card.fold.shut>.prose>h3 .gcr{transform:rotate(-45deg) translateY(-1px)}
+.card.fold.shut{gap:0}
+.card.fold.shut>*:not(.prose),.card.fold.shut>.prose>*:not(h3){display:none}
+.card.fold.sub{margin-left:20px;padding-left:16px;border-left:2px solid var(--line)}
+.card.fold.sub>.prose>h3{font-size:calc(19px*var(--ui))}
+.tools button{appearance:none;font:500 calc(12px*var(--ui))/1 var(--font-sans);border:1px solid var(--line-strong);background:var(--surface);color:var(--fg);border-radius:6px;padding:5px 9px;margin-left:6px;cursor:pointer}
+.tools button:hover{background:var(--sunken)}.tools .meta{margin-left:12px}
 .dg-toc a.on{color:var(--fg);border-left-color:var(--accent-fill);background:linear-gradient(90deg,var(--accent-soft),transparent)}
 .prose{max-width:var(--read-w)}
 .top{padding-block:32px 8px}
