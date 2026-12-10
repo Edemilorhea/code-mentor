@@ -126,11 +126,27 @@ function seeLabel(see) {
   var p = String(see).split(':'), r = resolve(p[0]);
   return (r ? r.file.path.slice(r.file.path.lastIndexOf('/') + 1) : p[0]) + ' L' + (p[1] || '');
 }
+// 只看哪種說明 (NKIND): a hidden note leaves a badge (怎／為／語…) in the line-number gutter of the code line it sits on.
+// The badge shows only while its kind is hidden (CSS); a click opens or closes those notes. 問題／風險 are never hidden.
+var NID = 0;
+function noteBadges(list) {
+  var by = {};
+  list.forEach(function (n) {
+    var k = KL[n.kind] ? n.kind : 'info'; if (k === 'risk' || k === 'bug') return;
+    if (!n._nid) n._nid = ++NID;
+    (by[k] = by[k] || []).push(n);
+  });
+  return Object.keys(by).map(function (k) {
+    var ns = by[k], tip = KL[k] + (ns.length > 1 ? ' ×' + ns.length : '') + '：' + String(ns[0].text || '').replace(/[`*\n]/g, ' ').slice(0, 60) + '…\n點一下打開／收起';
+    return '<button type="button" class="nbd k-' + k + '" data-nids="' + ns.map(function (n) { return n._nid; }).join(',') + '" title="' + h(tip) + '" aria-label="' + h(KL[k]) + '：打開這則說明">' + h(KL[k].charAt(0)) + '</button>';
+  }).join('');
+}
 function noteBlock(n) {
+  if (!n._nid) n._nid = ++NID;
   var range = typeof n.to === 'number' && n.to > n.line ? '<b>' + (n.side === 'old' ? '舊 ' : '') + 'L' + n.line + '–L' + n.to + '</b> ' : '';
   var k = KL[n.kind] ? n.kind : 'info';
   var rl = 'L' + n.line + (typeof n.to === 'number' && n.to > n.line ? '–' + n.to : '') + (n.side === 'old' ? '（舊）' : '');
-  return '<div class="nb nk-' + k + (n.tier === 'detail' ? ' tier-d' : '') + '"><div class="nk">' + (n.step ? '<span class="badge">' + h(n.step) + '</span>' : '') + range + h(KL[k]) + (n.tier === 'detail' ? '<span class="td">細部</span>' : '')
+  return '<div class="nb nk-' + k + (n.tier === 'detail' ? ' tier-d' : '') + '" data-nid="' + n._nid + '"><div class="nk">' + (n.step ? '<span class="badge">' + h(n.step) + '</span>' : '') + range + h(KL[k]) + (n.tier === 'detail' ? '<span class="td">細部</span>' : '')
     + '<button type="button" class="nq" data-q="' + h(rl) + '" title="複製一段文字，貼回對話，請 AI 重寫這則說明">看不懂</button></div>' + md(n.text)
     + (n.see ? '<a class="xref" href="javascript:void 0" data-see="' + h(n.see) + '">→ ' + h(seeLabel(n.see)) + '</a>' : '') + '</div>';
 }
@@ -150,18 +166,18 @@ function pairMasks(r) {
   if (r.pair._m === undefined) r.pair._m = wordDiff(r.pair[0].s, r.pair[1].s);
   return r.pair._m;
 }
-function rowInline(r, lang) {
+function rowInline(r, lang, bg) {
   var x = r.l || r.r, m = pairMasks(r), cls = x.t === '+' ? 'a' : x.t === '-' ? 'd' : '';
   var mask = m ? (x.t === '-' ? m[0] : m[1]) : null, tint = (r.inL || r.inR) ? ' rg' : '';
-  return '<tr class="' + cls + '" data-o="' + (x.o == null ? '' : x.o) + '" data-n="' + (x.n == null ? '' : x.n) + '"><td class="no">' + (x.o == null ? '' : x.o) + '</td><td class="no">' + (x.n == null ? '' : x.n)
+  return '<tr class="' + cls + '" data-o="' + (x.o == null ? '' : x.o) + '" data-n="' + (x.n == null ? '' : x.n) + '"><td class="no">' + (bg ? '<span class="nbg">' + bg + '</span>' : '') + (x.o == null ? '' : x.o) + '</td><td class="no">' + (x.n == null ? '' : x.n)
     + '</td><td class="sg">' + (x.t === ' ' ? '' : x.t) + '</td><td class="code' + tint + wrapCls(x) + '"><span class="sx">' + cellCode(x, lang, mask, x.t === '-' ? 'wd' : 'wa') + '</span></td></tr>';
 }
-function rowSbs(r, lang) {
-  var m = pairMasks(r), out = '<tr>';
+function rowSbs(r, lang, bg) {
+  var m = pairMasks(r), out = '<tr>', g = bg ? '<span class="nbg">' + bg + '</span>' : '';
   if (r.l) {
     var lc = r.l.t === '-' ? 'd' : '';
-    out += '<td class="no ' + lc + '">' + r.l.o + '</td><td class="m ' + lc + (r.inL ? ' rg' : '') + wrapCls(r.l) + '" data-o="' + r.l.o + '"><span class="sx">' + cellCode(r.l, lang, m && r.l.t === '-' ? m[0] : null, 'wd') + '</span></td>';
-  } else out += '<td class="no e"></td><td class="m e"></td>';
+    out += '<td class="no ' + lc + '">' + g + r.l.o + '</td><td class="m ' + lc + (r.inL ? ' rg' : '') + wrapCls(r.l) + '" data-o="' + r.l.o + '"><span class="sx">' + cellCode(r.l, lang, m && r.l.t === '-' ? m[0] : null, 'wd') + '</span></td>';
+  } else out += '<td class="no e">' + g + '</td><td class="m e"></td>';
   if (r.r) {
     var rc = r.r.t === '+' ? 'a' : '';
     out += '<td class="no ' + rc + '">' + r.r.n + '</td><td class="m ' + rc + (r.inR ? ' rg' : '') + wrapCls(r.r) + '" data-n="' + r.r.n + '"><span class="sx">' + cellCode(r.r, lang, m && r.r.t === '+' ? m[1] : null, 'wa') + '</span></td>';
@@ -217,7 +233,8 @@ function hunkHtml(f, hk, ns, mode, lang, b, focus, hideFmt) {
   function shown(k) { return !focus || (cr ? rowKept(rows[k], cr) : keep[k]); }
   function emit(r) {
     o.push(mode === 'sbs' ? noteRowSbs(r.above.L, r.above.R) : noteRowInline(r.above.L.concat(r.above.R)));
-    o.push(mode === 'sbs' ? rowSbs(r, lang) : rowInline(r, lang));
+    var bg = hasNote(r) ? noteBadges(r.above.L.concat(r.above.R, r.below.L, r.below.R)) : '';
+    o.push(mode === 'sbs' ? rowSbs(r, lang, bg) : rowInline(r, lang, bg));
     o.push(mode === 'sbs' ? noteRowSbs(r.below.L, r.below.R) : noteRowInline(r.below.L.concat(r.below.R)));
   }
   while (i < rows.length) {
@@ -328,6 +345,7 @@ function fillBlock(b, force) {
   var selected = bd.querySelectorAll('button[data-hunk-toggle]'), found = false;
   for (var si = 0; si < selected.length; si++) if (selected[si].dataset.hunkToggle === b._selectedHunk) { selected[si].closest('tr').classList.add('selected'); found = true; break; }
   if (!found) b._selectedHunk = null;
+  nkRows(bd);
   var pk = b.closest('.dg-peek'); if (pk) pk.classList.toggle('sbs', mode === 'sbs'); // the side window widens for side by side
   b.style.removeProperty('--sxl'); b.style.removeProperty('--sxr');
   sxWatch(b, bd.querySelector('table.df'));
@@ -401,6 +419,50 @@ function setNotes(m) {
   applyNotes(); window.dispatchEvent(new Event('resize'));
 }
 function cycleNotes() { setNotes(NOTE_MODES[(NOTE_MODES.indexOf(NOTES) + 1) % NOTE_MODES.length]); }
+// Which kinds of code note to show (page-wide, side window too). Each of 改了什麼／怎麼改／為什麼／語法 is switched on
+// or off by itself (keys 1–4, or its toolbar letter); v flips between showing every kind and the last chosen set.
+// 好處 follows 為什麼; 說明 (no kind) shows only while every kind is on; 問題 and 風險 always show. Station callouts are
+// never filtered. Applied by CSS through html.nkoff-<kind>, so no block is rebuilt. dg.nkoff = kinds switched off,
+// dg.nklast = the set v goes back to.
+var NKSW = ['what', 'how', 'why', 'syntax'];
+function nkList(v) { return String(v || '').split(',').filter(function (k) { return NKSW.indexOf(k) >= 0; }); }
+var NKOFF = nkList(lsGet('dg.nkoff', '')), NKLAST = nkList(lsGet('dg.nklast', ''));
+function applyNkind() {
+  var r = document.documentElement;
+  NKSW.forEach(function (k) { r.classList.toggle('nkoff-' + k, NKOFF.indexOf(k) >= 0); });
+  r.classList.toggle('nkf', NKOFF.length > 0);
+  nkRows(document);
+}
+// a note row whose notes are all hidden goes too, so the code above and below it joins up
+function nkRows(root) {
+  root.querySelectorAll('tr.nrow').forEach(function (tr) {
+    tr.classList.remove('nkx');
+    if (!NKOFF.length) return;
+    tr.classList.toggle('nkx', ![].some.call(tr.querySelectorAll('td.nt .nb'), function (nb) { return getComputedStyle(nb).display !== 'none'; }));
+  });
+}
+function setNkoff(list) {
+  NKOFF = NKSW.filter(function (k) { return list.indexOf(k) >= 0; });
+  if (NKOFF.length) NKLAST = NKOFF.slice();
+  lsSet('dg.nkoff', NKOFF.join(',')); lsSet('dg.nklast', NKLAST.join(','));
+  applyNkind(); window.dispatchEvent(new Event('resize'));
+}
+function toggleNk(k) { setNkoff(NKOFF.indexOf(k) >= 0 ? NKOFF.filter(function (x) { return x !== k; }) : NKOFF.concat(k)); }
+function flipNk() { setNkoff(NKOFF.length ? [] : NKLAST); }
+applyNkind();
+// a gutter badge: open or close the hidden notes it stands for (they sit in the note rows of the same card)
+document.addEventListener('click', function (e) {
+  var bd = e.target.closest && e.target.closest('.nbd'); if (!bd) return;
+  var on = !bd.classList.contains('on'), b = bd.closest('.blk') || document;
+  bd.classList.toggle('on', on);
+  bd.dataset.nids.split(',').forEach(function (id) { var nb = b.querySelector('.nb[data-nid="' + id + '"]'); if (nb) nb.classList.toggle('open', on); });
+  nkRows(b); window.dispatchEvent(new Event('resize'));
+});
+// how many notes of kind k are hidden now (for the toolbar tooltips)
+function hiddenNotes(k) {
+  var sel = k === 'why' ? '.nk-why,.nk-good' : '.nk-' + k;
+  return [].filter.call(document.querySelectorAll('td.nt .nb'), function (nb) { return nb.matches(sel) && getComputedStyle(nb).display === 'none'; }).length;
+}
 function setNoteOp(v) { NOTEOP = Math.round(Math.min(1, Math.max(0.3, v)) * 10) / 10; lsSet('dg.noteop', NOTEOP === 1 ? '' : String(NOTEOP)); applyNotes(); }
 function setUi(v) { UI = Math.round(Math.min(1.4, Math.max(0.9, v)) * 100) / 100; lsSet('dg.ui', UI === 1 ? '' : String(UI)); applySizes(); }
 function mkBlock(ref, notes, opts) {
@@ -674,6 +736,11 @@ var KEYSET = lsGet('dg.keys', '') === 'vim' ? 'vim' : 'std', setKeys = function 
     lab('wrap', wrapOf(cur) ? '不換行' : '自動換行', wrapOf(cur) ? '→' : '↩');
     lab('notes', '說明：' + NOTE_NAME[NOTES], NOTES === 'show' ? '✎' : NOTES === 'peek' ? '…' : '⊘');
     q('[data-tb=notes]').classList.toggle('on', NOTES !== 'show');
+    NKSW.forEach(function (k) {
+      var a = 'nk-' + k, el = q('[data-tb=' + a + ']'), off = NKOFF.indexOf(k) >= 0, ch = KL[k].charAt(0);
+      lab(a, ch, ch); el.classList.toggle('off', off); el.setAttribute('aria-pressed', String(!off));
+      el.title = '「' + KL[k] + '」說明：' + (off ? '已關，隱藏 ' + hiddenNotes(k) + ' 則（行號左邊的徽章點一下可打開）' : '顯示中') + '。點一下開／關' + keyTip(a) + '\n按 v 在「全部」和上次的組合之間切換；問題、風險一律顯示';
+    });
     lab('u20', '↑20', '↑'); lab('uall', '↑全部', '⇈'); lab('d20', '↓20', '↓'); lab('dall', '↓全部', '⇊');
     lab('c20', '收回20', '−'); lab('call', '全部收回', '⊖');
     var up = !!gapRow(cur, -1), dn = !!gapRow(cur, 1);
@@ -684,10 +751,33 @@ var KEYSET = lsGet('dg.keys', '') === 'vim' ? 'vim' : 'std', setKeys = function 
     q('[data-tb=call]').disabled = !(un || Object.keys(cur._unfold || {}).length);
     q('[data-tb=fsv]').textContent = fsOf(cur) + 'px';
     place();
-    // full-text labels that do not fit (narrow window, sidebar open) fall back to icons for this pass
-    if (!C && tb.scrollWidth > tb.clientWidth + 1) { fitC = true; update(); fitC = false; }
+    fit();
   }
-  var fitC = false;
+  // Fitting the toolbar into its pane, measured again only when the room or the file name changes:
+  // 1. full-text labels; 2. icons (fitC) when they do not fit; 3. still too wide: button groups move into the ⋯ menu,
+  // least used first (展開摺疊, then 字級, then 顯示). The decision is kept, so scrolling does not move buttons around.
+  var fitC = false, fsig = '', fitting = false, FOLD = ['expand', 'fs', 'view'];
+  function over() { return tb.scrollWidth > tb.clientWidth + 1; }
+  function fit() {
+    var sig = tb.style.maxWidth + '|' + VIEW.tb + '|' + OFF + '|' + q('.nm').textContent;
+    if (fitting || sig === fsig) return;
+    fitting = true; fsig = sig;
+    FOLD.forEach(function (g) { q('[data-slot=' + g + ']').appendChild(q('.tgp[data-grp=' + g + ']')); });
+    q('.more-w').hidden = true; menu(false);
+    fitC = false; update();
+    if (over()) { fitC = true; update(); }
+    for (var i = 0; i < FOLD.length && over(); i++) {
+      q('.more-w').hidden = false;
+      q('[data-mslot=' + FOLD[i] + ']').appendChild(q('.tgp[data-grp=' + FOLD[i] + ']'));
+    }
+    fitting = false;
+  }
+  function menu(open) {
+    var m = q('.tbmenu'); if (!m) return;
+    m.hidden = !open; q('[data-tb=more]').setAttribute('aria-expanded', String(open));
+  }
+  document.addEventListener('click', function (e) { if (!q('.tbmenu').hidden && !e.target.closest('.more-w')) menu(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') menu(false); });
   // Hidden toolbar (half-round tab on its left, or t): a sidebar-corner button brings it back. Remembered per browser.
   // tb-off on <html> lowers the long-line scrollbars (.sxb) that otherwise sit above the toolbar.
   var OFF = lsGet('dg.tboff', '') === '1', show = document.querySelector('[data-ui=tbshow]');
@@ -784,12 +874,14 @@ var KEYSET = lsGet('dg.keys', '') === 'vim' ? 'vim' : 'std', setKeys = function 
     var a = t.dataset.tb;
     if (!cur.closest('.dg-peek')) pinned = cur; // folding the card must not hand "current" to a neighbour
     if (a === 'hide') return setOff(true);
+    if (a === 'more') return menu(q('.tbmenu').hidden);
     if (a === 'open') cur.toggle();
     else if (a === 'peek') { if (cur.closest('.dg-peek')) closePeek(); else peekFile(cur.dataset.file); }
     else if (a === 'mode') cur.querySelector('.tg').click();
     else if (a === 'full') cur.querySelector('.fv').click();
     else if (a === 'wrap') { cur._wrap = !wrapOf(cur); cur.classList.toggle('wrapall', cur._wrap); sxFit(cur); }
     else if (a === 'notes') { cycleNotes(); if (typeof syncSeg === 'function') syncSeg(); }
+    else if (/^nk-/.test(a)) toggleNk(a.slice(3));
     else if (a === 'fsv') setFs(CODEFS);
     else if (a === 'fs-' || a === 'fs+') setFs(Math.min(24, Math.max(10, fsOf(cur) + (a === 'fs+' ? 1 : -1))));
     else if (a === 'u20' || a === 'uall') return expand(-1, a === 'uall');
@@ -852,6 +944,12 @@ var KEYSET = lsGet('dg.keys', '') === 'vim' ? 'vim' : 'std', setKeys = function 
     K('wrap', '顯示', '長行自動換行', 'w'),
     // works without a current card: the mode is page-wide
     K('notes', '顯示', '說明區塊：顯示 → 收合 → 隱藏', 'i', null, function () { cycleNotes(); if (typeof syncSeg === 'function') syncSeg(); update(); }),
+    // page-wide like the notes mode: work without a current card
+    K('nk-what', '顯示', '開／關「' + KL.what + '」說明', '1', null, function () { toggleNk('what'); update(); }),
+    K('nk-how', '顯示', '開／關「' + KL.how + '」說明', '2', null, function () { toggleNk('how'); update(); }),
+    K('nk-why', '顯示', '開／關「為什麼」說明（含好處）', '3', null, function () { toggleNk('why'); update(); }),
+    K('nk-syntax', '顯示', '開／關「語法／用法」說明', '4', null, function () { toggleNk('syntax'); update(); }),
+    K('nkall', '顯示', '說明種類：全部 ↔ 上次的組合', 'v', null, function () { flipNk(); update(); }),
     K('u20', '顯示', '展開上方摺疊 20 行', 'u'),
     K('uall', '顯示', '展開上方整段摺疊', 'U'),
     K('d20', '顯示', '展開下方摺疊 20 行', 'd'),

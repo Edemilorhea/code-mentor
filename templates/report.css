@@ -144,6 +144,15 @@ b,strong{font-weight:600;color:var(--fg)}
 .dg-tb button:hover:not(:disabled){background:var(--sunken)}.dg-tb button:disabled{color:var(--faint);cursor:default}
 .dg-tb [data-tb=fsv]{color:var(--muted)}
 .dg-tb.compact button{min-width:28px;padding:0 7px;font-size:calc(14px*var(--ui))}
+/* button groups that do not fit move into the ⋯ menu (js-diff.js fit); in the menu each group is one labelled row */
+.dg-tb .slot,.dg-tb .tgp{display:contents}
+.dg-tb .more-w{position:relative;display:inline-flex}.dg-tb .more-w[hidden]{display:none}
+.dg-tb .tbmenu{position:absolute;right:-8px;bottom:calc(100% + 12px);display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);box-shadow:0 8px 28px rgba(0,0,0,.35)}
+.dg-tb .tbmenu[hidden]{display:none}
+.dg-tb .tbmenu [data-mslot]:empty{display:none}
+.dg-tb .tbmenu .tgp{display:flex;align-items:center;gap:2px;white-space:nowrap}
+.dg-tb .tbmenu .tgp::before{content:attr(data-name);min-width:64px;color:var(--muted);font-size:var(--fs-xs)}
+.dg-tb .tbmenu .sep{display:none}
 .blk.cur{box-shadow:0 0 0 2px #3b82f6,0 0 14px 2px rgba(59,130,246,.55)}
 @media(max-width:1159.98px){.dg-fab [data-ui=toc]{display:none}}
 .dg-toc .pd{color:var(--faint)}
@@ -277,7 +286,7 @@ button.rt{cursor:pointer}button.rt:hover{background:color-mix(in srgb,var(--c) 2
 .fh.flash{animation:fh-flash .6s ease-out}
 @media(prefers-reduced-motion:reduce){.fh.flash{animation:none}}
 /* side window: one file with every note, fixed on the right; the page behind it keeps scrolling */
-.dg-peek{position:fixed;top:0;right:0;bottom:0;z-index:28;width:min(48vw,900px);display:flex;flex-direction:column;background:var(--bg);border-left:1px solid var(--line-strong);box-shadow:-8px 0 28px rgba(0,0,0,.35)}
+.dg-peek{position:fixed;top:0;right:0;bottom:0;z-index:28;width:var(--peek-w,min(48vw,900px));display:flex;flex-direction:column;background:var(--bg);border-left:1px solid var(--line-strong);box-shadow:-8px 0 28px rgba(0,0,0,.35)}
 .dg-peek[hidden]{display:none}
 .dg-peek .ph{display:flex;align-items:center;gap:8px;padding:8px 10px 8px 14px;border-bottom:1px solid var(--line);font:500 calc(12.5px*var(--ui))/1.4 var(--font-mono);color:var(--fg)}
 .dg-peek .ph .nm{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -289,8 +298,13 @@ button.rt{cursor:pointer}button.rt:hover{background:color-mix(in srgb,var(--c) 2
 .dg-peek .pc::after{content:"";display:block;height:72px}
 .dg-peek .blk{width:100%;min-width:0}
 .dg-peek .blk>.rz,.dg-peek .pk,.dg-peek .tg{display:none}
-.dg-peek.sbs{width:min(80vw,max(640px,var(--diff-width)))}
-@media(max-width:1100px){.dg-peek,.dg-peek.sbs{width:100vw}}
+.dg-peek.sbs{width:var(--peek-w,min(80vw,max(640px,var(--diff-width))))}
+/* width: drag the left edge (dg.peekw, double-click resets), or ⤢ for the whole window (dg.peekfull) */
+.dg-peek .prz{position:absolute;top:0;bottom:0;left:-4px;width:8px;z-index:2;cursor:col-resize;touch-action:none}
+.dg-peek .prz:hover,.dg-peek .prz.on{background:linear-gradient(90deg,transparent 3px,var(--accent-fill) 3px,var(--accent-fill) 5px,transparent 5px)}
+.dg-peek.full,.dg-peek.full.sbs{width:100vw}
+.dg-peek.full .prz{display:none}
+@media(max-width:1100px){.dg-peek,.dg-peek.sbs{width:100vw}.dg-peek .prz,.dg-peek .pw{display:none}}
 .flag{font:600 calc(11px*var(--ui))/1.25 var(--font-mono);border:1px solid color-mix(in srgb,var(--decide) 40%,transparent);color:var(--decide);background:var(--decide-soft);border-radius:999px;padding:2px 8px}
 .fpur{padding:10px 16px;background:var(--sunken);border-bottom:1px solid var(--line);font-size:var(--fs-sm);color:var(--fg);line-height:1.6}
 .explain{padding:12px 16px;background:var(--decide-soft);border-bottom:1px solid var(--line);font-size:var(--fs-sm);color:var(--fg)}
@@ -353,6 +367,24 @@ table.df td.nt:hover,table.df td.nt:focus-within{opacity:1}
 .notes-peek table.df td.nt .nb:not(:hover):not(:focus-within)>:not(.nk){display:none}
 .notes-peek table.df td.nt .nb:not(:hover):not(:focus-within)>.nk::after{content:"… 移上去看說明";margin-left:8px;font:400 var(--fs-xs)/1 var(--font-sans);letter-spacing:0;text-transform:none;color:var(--faint)}
 .notes-peek table.df td.nt{padding-block:3px}
+/* 說明種類 (html.nkoff-<kind>, dg.nkoff): a switched-off kind's code notes are not shown; 好處 follows 為什麼, 說明 (no
+   kind) shows only while every kind is on (.nkf = some kind off); 問題 and 風險 always show; station callouts are not
+   touched. A note row left with nothing to show gets .nkx (js-diff.js nkRows). A hidden note leaves a badge (.nbd) in
+   the line-number gutter of its code line; clicking it opens those notes (.open on the note, .on on the badge). */
+.nkoff-what table.df td.nt .nb.nk-what:not(.open),.nkoff-how table.df td.nt .nb.nk-how:not(.open),
+.nkoff-why table.df td.nt .nb:is(.nk-why,.nk-good):not(.open),.nkoff-syntax table.df td.nt .nb.nk-syntax:not(.open),
+.nkf table.df td.nt .nb.nk-info:not(.open){display:none}
+table.df tr.nrow.nkx{display:none}
+table.df td.no .nbg{float:left;display:flex;gap:2px;height:100%;align-items:center}
+.nbd{display:none;appearance:none;border:1px solid var(--c,var(--line-strong));background:var(--surface);color:var(--c,var(--fg));border-radius:4px;padding:0 2px;font:600 10px/14px var(--font-sans);cursor:pointer;opacity:.85}
+.nbd:hover,.nbd.on{opacity:1;background:var(--c,var(--accent-fill));color:var(--bg)}
+.nkoff-what .nbd.k-what,.nkoff-how .nbd.k-how,.nkoff-why .nbd:is(.k-why,.k-good),.nkoff-syntax .nbd.k-syntax,.nkf .nbd.k-info{display:inline-block}
+.nbd.k-what,.dg-tb .nk-what{--c:color-mix(in srgb,var(--new) 55%,var(--accent) 45%)}.nbd.k-how,.dg-tb .nk-how{--c:color-mix(in srgb,var(--accent) 50%,var(--decide) 50%)}
+.nbd.k-syntax,.dg-tb .nk-syntax{--c:color-mix(in srgb,var(--decide) 50%,var(--risk) 50%)}.nbd.k-why,.dg-tb .nk-why{--c:var(--accent-fill)}.nbd.k-good{--c:var(--new)}.nbd.k-info{--c:var(--faint)}
+/* toolbar letters 改 怎 為 語: lit while that kind shows, dim and struck through while it is off */
+.dg-tb .nks{display:inline-flex;gap:2px}
+.dg-tb .nks button{color:var(--c);font-weight:600;min-width:24px}
+.dg-tb .nks button.off{color:var(--faint);opacity:.55;text-decoration:line-through}
 .dg-tb button.on{color:var(--accent)}
 table.df td.nt .nb{border-left:3px solid var(--c,var(--accent-fill));padding:2px 0 2px 10px;margin:2px 0}
 table.df td.nt .nb+.nb{margin-top:6px}

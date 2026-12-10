@@ -896,9 +896,10 @@ function peekFile(fid) {
   var f = byId[fid]; if (!f) return;
   if (!PEEK) {
     PEEK = document.createElement('aside'); PEEK.className = 'dg-peek'; PEEK.setAttribute('aria-label', '側窗：檔案與全部說明');
-    PEEK.innerHTML = '<div class="ph"><span class="nm"></span><button type="button" class="px" title="關閉（Esc）" aria-label="關閉側窗">✕</button></div><div class="pc"></div>';
-    PEEK.querySelector('.px').addEventListener('click', closePeek);
+    PEEK.innerHTML = '<div class="prz" title="拖曳調整側窗寬度，雙擊還原"></div><div class="ph"><span class="nm"></span><button type="button" class="px pw" aria-label="側窗全寬"></button><button type="button" class="px" title="關閉（Esc）" aria-label="關閉側窗">✕</button></div><div class="pc"></div>';
+    PEEK.querySelector('.px:not(.pw)').addEventListener('click', closePeek);
     document.body.appendChild(PEEK);
+    peekSize();
   }
   if (PEEK.dataset.file === fid && !PEEK.hidden) return;
   PEEK.dataset.file = fid; PEEK.hidden = false;
@@ -908,6 +909,26 @@ function peekFile(fid) {
   BLOCKS.splice(BLOCKS.indexOf(b), 1);
   var pc = PEEK.querySelector('.pc'); pc.innerHTML = ''; pc.appendChild(b); pc.scrollTop = 0;
   fillBlock(b, true);
+}
+// side window width: drag its left edge (320px to the window width less 120px, dg.peekw; double-click goes back to the
+// automatic width) or ⤢ for the whole window (dg.peekfull). Laptops need more than the automatic 48%.
+function peekSize() {
+  var pw = +lsGet('dg.peekw', 0), full = lsGet('dg.peekfull', '') === '1', btn = PEEK.querySelector('.pw'), rz = PEEK.querySelector('.prz');
+  function apply() {
+    if (pw) PEEK.style.setProperty('--peek-w', Math.min(pw, window.innerWidth - 120) + 'px'); else PEEK.style.removeProperty('--peek-w');
+    PEEK.classList.toggle('full', full);
+    btn.textContent = full ? '⤡' : '⤢'; btn.title = full ? '恢復原本寬度' : '側窗全寬';
+    window.dispatchEvent(new Event('resize'));
+  }
+  apply();
+  btn.addEventListener('click', function () { full = !full; lsSet('dg.peekfull', full ? '1' : ''); apply(); });
+  rz.addEventListener('pointerdown', function (e) {
+    e.preventDefault(); rz.setPointerCapture(e.pointerId); rz.classList.add('on');
+    function mv(ev) { pw = Math.round(Math.min(window.innerWidth - 120, Math.max(320, window.innerWidth - ev.clientX))); PEEK.style.setProperty('--peek-w', pw + 'px'); }
+    function up() { rz.classList.remove('on'); rz.removeEventListener('pointermove', mv); rz.removeEventListener('pointerup', up); lsSet('dg.peekw', String(pw)); window.dispatchEvent(new Event('resize')); }
+    rz.addEventListener('pointermove', mv); rz.addEventListener('pointerup', up);
+  });
+  rz.addEventListener('dblclick', function () { pw = 0; lsSet('dg.peekw', ''); apply(); });
 }
 function closePeek() { if (PEEK) { PEEK.hidden = true; PEEK.querySelector('.pc').innerHTML = ''; PEEK.dataset.file = ''; } }
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePeek(); });
