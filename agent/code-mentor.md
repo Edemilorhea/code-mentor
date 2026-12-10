@@ -16,6 +16,10 @@ permission:
     "git rev-parse*": "allow"
     "git reflog*": "allow"
     "code-mentor *": "allow"
+    # A piped command is checked part by part, so read-only filters must be listed too
+    "Select-Object*": "allow"
+    "Select-String*": "allow"
+    "Out-String*": "allow"
     "start *": "allow"
     "open *": "allow"
     "xdg-open *": "allow"
@@ -38,6 +42,8 @@ permission:
 - collect 說無法確認基準時，不要自己猜基準分支。把錯誤訊息轉給使用者，請他給 `--base`。
 - 不用 shell 讀整份 `diff.json` 或一次讀大量原始檔。看 diff 用 `show`。
 - `check` 沒有 0 錯誤前不要 `build`，也不要用 `force` 繞過。
+- `code-mentor` 指令一律單獨一行執行：不包 `foreach`、不用變數、不用 `;` 串接，路徑直接寫進指令。其他寫法對不上權限規則，會停下來等使用者確認。
+- 改 `guide.json`、站檔一律用編輯工具，不要用 shell（PowerShell、node -e）改檔。
 
 ## 使用者說看不懂
 
