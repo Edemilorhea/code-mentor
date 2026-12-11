@@ -460,18 +460,22 @@ function dataTable(s) {
   (G.dbTables || []).forEach(function (t) { if (!out && [t.table, t.name, t.entity].some(function (x) { return x != null && String(x).toLowerCase() === tn; })) out = t; });
   return out;
 }
-function rulesCard() {
-  var d = document.createElement('section'); d.className = 'card rules'; d.id = 'ov-rules';
-  d.innerHTML = '<div class="prose"><h3>業務規則</h3><p class="meta">先讀規則：下面的功能、主線、資料表都是為了做到這幾件事。</p>' + BIZ_RULES.map(function (r) {
-    var st = r.status === 'verified' ? ['done', '已驗證'] : r.status === 'inferred' ? ['unverified', '推測'] : null;
-    var data = idList(r.data).map(function (x) { var t = dataTable(x); return t ? '<a href="#tables" data-go="t-' + h(t.id) + '" title="看資料表"><code>' + h(x) + '</code></a>' : '<code>' + h(x) + '</code>'; }).join('　');
-    return '<div class="rule" id="r-' + h(r.id) + '"><h4><span class="rid">' + h(r.id) + '</span>' + inl(r.rule || '') + (st ? '<span class="chip ' + st[0] + '">' + st[1] + '</span>' : '') + '</h4><div class="three">'
-      + (r.why ? '<div><b>為什麼</b> <span class="v">' + inl(r.why) + '</span></div>' : '')
-      + (r.not ? '<div><b>不是</b> <span class="v">' + inl(r.not) + '</span></div>' : '')
-      + (data ? '<div><b>記在</b> <span class="v">' + data + '</span></div>' : '')
-      + (r.example ? '<div><b>例</b> <span class="v">' + inl(r.example) + '</span></div>' : '') + '</div></div>';
-  }).join('') + '</div>';
-  return d;
+function featureRuleIds(f) {
+  var ids = idList(f.rules);
+  if (ids.length) return ids;
+  // Older guides have no feature.rules; infer only from the feature's spines.
+  (f.spines || (f.spine ? [f.spine] : [])).forEach(function (pid) {
+    var sp = spineRef(pid);
+    if (sp) (sp.s.steps || []).forEach(function (step) { idList(step.rule).forEach(function (id) { if (ids.indexOf(id) < 0) ids.push(id); }); });
+  });
+  return ids;
+}
+function featureRuleRows(f) {
+  var legacy = !f.requirement && !f.constraint && !f.support && !f.what && !f.why;
+  return legacy ? featureRuleIds(f).map(function (id) {
+    var r = ruleRef(id);
+    return r ? '<div class="rule" id="r-' + h(r.id) + '"><b>需求</b> <span class="v">' + inl(r.rule || '') + '</span></div>' : '<div class="rule"><b>需求</b> <span class="v">' + h(id) + '</span></div>';
+  }).join('') : '';
 }
 // 資料庫改動: every schema change, what breaks when it is not applied, and how to apply it
 function schemaCard() {
@@ -491,11 +495,7 @@ function stationRef(id) {
 }
 function viewOverview() {
   var c = document.createDocumentFragment(), toc = '';
-  // the business rules come first: features, spines and tables all serve them
-  if (BIZ_RULES.length) {
-    c.appendChild(rulesCard());
-    toc += '<div class="grp">業務規則</div>' + BIZ_RULES.map(function (r) { return '<a href="#r-' + h(r.id) + '" data-jump="r-' + h(r.id) + '">' + h(r.id) + '. ' + h(r.rule || '') + '</a>'; }).join('');
-  }
+  // Rules live in their feature card; legacy rule links keep their r-<id> anchors.
   if (SCHEMA_CH.length) { c.appendChild(schemaCard()); toc += '<a href="#ov-schema" data-jump="ov-schema">資料庫改動</a>'; }
   if ((G.features || []).length) toc += '<div class="grp">功能</div>';
   var top = document.createElement('section'); top.className = 'card'; top.id = 'ov-top';
@@ -510,10 +510,15 @@ function viewOverview() {
     // every spine of the feature (spines[], or the older single spine), each its own link
     var sps = (f.spines || (f.spine ? [f.spine] : [])).map(spineRef).filter(Boolean).map(function (sp) { return '<a href="#spine" data-gosp="p-' + h(sp.s.id) + '"><span class="num">主線</span>' + h(sp.s.title || sp.s.id) + '</a>'; });
     if (sps.length) links = sps.join('　') + (links ? '　' + links : '');
-    d.innerHTML = '<div class="prose"><h3><span class="num">' + (i + 1) + '</span>' + h(f.title || '') + (st ? '<span class="chip ' + st[0] + '">' + st[1] + '</span>' : '') + '</h3><div class="three">'
+    var rules = featureRuleRows(f);
+    d.innerHTML = '<div class="prose"><h3><span class="num">' + (i + 1) + '</span>' + h(f.title || '') + (st ? '<span class="chip ' + st[0] + '">' + st[1] + '</span>' : '') + '</h3>' + rules + '<div class="three">'
+      + (f.requirement ? '<div><b>需求</b> <span class="v">' + inl(f.requirement) + '</span></div>' : '')
+      + (f.constraint ? '<div><b>設計約束</b> <span class="v">' + inl(f.constraint) + '</span></div>' : '')
+      + (f.support ? '<div><b>開發配套</b> <span class="v">' + inl(f.support) + '</span></div>' : '')
       + (f.what ? '<div><b>能做什麼</b> <span class="v">' + inl(f.what) + '</span></div>' : '')
       + (f.why ? '<div><b>為什麼</b> <span class="v">' + inl(f.why) + '</span></div>' : '')
-      + (links ? '<div><b>看 code</b> <span class="v">' + links + '</span></div>' : '') + '</div></div>';
+      + (links ? '<div><b>看 code</b> <span class="v">' + links + '</span></div>' : '') + '</div>'
+      + (f.source ? '<p class="meta">來源：' + inl(f.source) + '</p>' : '') + '</div>';
     c.appendChild(d); toc += '<a href="#ov-f' + (i + 1) + '" data-jump="ov-f' + (i + 1) + '">' + (i + 1) + '. ' + h(f.title || '') + '</a>';
   });
   var list = function (title, xs) { return (xs || []).length ? '<div><b>' + title + '</b><ul>' + xs.map(function (x) { return '<li>' + inl(x) + '</li>'; }).join('') + '</ul></div>' : ''; };
