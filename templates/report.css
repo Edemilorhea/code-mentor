@@ -315,8 +315,7 @@ table.df td{padding:0 8px;vertical-align:top;white-space:pre;overflow:hidden}
 table.df .sx{display:inline-block;vertical-align:top}
 .blk:not(.wrapall) td.code:not(.wrap)>.sx,.blk:not(.wrapall) td.m[data-o]:not(.wrap)>.sx{transform:translateX(var(--sxl,0px))}
 .blk:not(.wrapall) td.m[data-n]:not(.wrap)>.sx{transform:translateX(var(--sxr,0px))}
-.sxb{position:sticky;bottom:60px;height:14px;z-index:3;pointer-events:none}
-.tb-off .sxb{bottom:12px}
+.sxb{position:sticky;bottom:0;height:14px;z-index:3;pointer-events:none}
 .sxb>div{position:absolute;top:0;height:14px;overflow-x:auto;overflow-y:hidden;pointer-events:auto;scrollbar-width:thin;background:color-mix(in srgb,var(--code-bg) 80%,transparent)}
 .sxb i{display:block;height:1px}
 /* quiet until needed: a faint line hints that long lines continue to the right; hovering the code (or the bar, or dragging it)

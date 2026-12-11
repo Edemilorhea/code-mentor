@@ -938,6 +938,7 @@ var KEYSET = lsGet('dg.keys', '') === 'vim' ? 'vim' : 'std', setKeys = function 
     K('hunk', '檔案與區塊', '收合／展開區塊', 'x', null, function () { toggleHunk(); }),
     K('open', '檔案與區塊', '收合／展開檔案', 'o'),
     K('peek', '檔案與區塊', '開／關側窗', 'p'),
+    K('peekMax', '檔案與區塊', '最大化／還原側窗', 'P', null, function () { return togglePeekMax(); }),
     K('tb', '檔案與區塊', '顯示／收合工具列', 't', null, function () { setOff(!OFF); }),
     K('mode', '顯示', '並排／單欄', 's'),
     K('full', '顯示', '看完整檔案／只看重點', 'a'),
