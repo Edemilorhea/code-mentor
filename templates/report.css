@@ -290,6 +290,7 @@ button.rt{cursor:pointer}button.rt:hover{background:color-mix(in srgb,var(--c) 2
 .dg-peek .blk{width:100%;min-width:0}
 .dg-peek .blk>.rz,.dg-peek .pk,.dg-peek .tg{display:none}
 .dg-peek.sbs{width:min(80vw,max(640px,var(--diff-width)))}
+.dg-peek.max{width:100vw}
 @media(max-width:1100px){.dg-peek,.dg-peek.sbs{width:100vw}}
 .flag{font:600 calc(11px*var(--ui))/1.25 var(--font-mono);border:1px solid color-mix(in srgb,var(--decide) 40%,transparent);color:var(--decide);background:var(--decide-soft);border-radius:999px;padding:2px 8px}
 .fpur{padding:10px 16px;background:var(--sunken);border-bottom:1px solid var(--line);font-size:var(--fs-sm);color:var(--fg);line-height:1.6}
@@ -301,8 +302,7 @@ table.df td{padding:0 8px;vertical-align:top;white-space:pre;overflow:hidden}
 table.df .sx{display:inline-block;vertical-align:top}
 .blk:not(.wrapall) td.code:not(.wrap)>.sx,.blk:not(.wrapall) td.m[data-o]:not(.wrap)>.sx{transform:translateX(var(--sxl,0px))}
 .blk:not(.wrapall) td.m[data-n]:not(.wrap)>.sx{transform:translateX(var(--sxr,0px))}
-.sxb{position:sticky;bottom:60px;height:14px;z-index:3;pointer-events:none}
-.tb-off .sxb{bottom:12px}
+.sxb{position:sticky;bottom:0;height:14px;z-index:3;pointer-events:none}
 .sxb>div{position:absolute;top:0;height:14px;overflow-x:auto;overflow-y:hidden;pointer-events:auto;scrollbar-width:thin;background:color-mix(in srgb,var(--code-bg) 80%,transparent)}
 .sxb i{display:block;height:1px}
 /* quiet until needed: a faint line hints that long lines continue to the right; hovering the code (or the bar, or dragging it)

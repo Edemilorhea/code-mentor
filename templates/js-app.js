@@ -901,8 +901,9 @@ function peekFile(fid) {
   var f = byId[fid]; if (!f) return;
   if (!PEEK) {
     PEEK = document.createElement('aside'); PEEK.className = 'dg-peek'; PEEK.setAttribute('aria-label', '側窗：檔案與全部說明');
-    PEEK.innerHTML = '<div class="ph"><span class="nm"></span><button type="button" class="px" title="關閉（Esc）" aria-label="關閉側窗">✕</button></div><div class="pc"></div>';
-    PEEK.querySelector('.px').addEventListener('click', closePeek);
+    PEEK.innerHTML = '<div class="ph"><span class="nm"></span><button type="button" class="px pm" title="最大化側窗（Shift+P）" aria-label="最大化側窗">□</button><button type="button" class="px" title="關閉（Esc）" aria-label="關閉側窗">✕</button></div><div class="pc"></div>';
+    PEEK.querySelector('.px:not(.pm)').addEventListener('click', closePeek);
+    PEEK.querySelector('.pm').addEventListener('click', togglePeekMax);
     document.body.appendChild(PEEK);
   }
   if (PEEK.dataset.file === fid && !PEEK.hidden) return;
@@ -913,6 +914,14 @@ function peekFile(fid) {
   BLOCKS.splice(BLOCKS.indexOf(b), 1);
   var pc = PEEK.querySelector('.pc'); pc.innerHTML = ''; pc.appendChild(b); pc.scrollTop = 0;
   fillBlock(b, true);
+}
+function togglePeekMax() {
+  if (!PEEK || PEEK.hidden) return false;
+  var max = PEEK.classList.toggle('max');
+  var b = PEEK.querySelector('.pm');
+  b.textContent = max ? '▢' : '□'; b.title = max ? '還原側窗（Shift+P）' : '最大化側窗（Shift+P）';
+  b.setAttribute('aria-label', max ? '還原側窗' : '最大化側窗');
+  window.dispatchEvent(new Event('resize'));
 }
 function closePeek() { if (PEEK) { PEEK.hidden = true; PEEK.querySelector('.pc').innerHTML = ''; PEEK.dataset.file = ''; } }
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePeek(); });
