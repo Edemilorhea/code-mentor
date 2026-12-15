@@ -147,7 +147,9 @@ function noteBlock(n) {
   var k = KL[n.kind] ? n.kind : 'info';
   var rl = 'L' + n.line + (typeof n.to === 'number' && n.to > n.line ? '–' + n.to : '') + (n.side === 'old' ? '（舊）' : '');
   return '<div class="nb nk-' + k + (n.tier === 'detail' ? ' tier-d' : '') + '" data-nid="' + n._nid + '"><div class="nk">' + (n.step ? '<span class="badge">' + h(n.step) + '</span>' : '') + range + h(KL[k]) + (n.tier === 'detail' ? '<span class="td">細部</span>' : '')
-    + '<button type="button" class="nq" data-q="' + h(rl) + '" title="複製一段文字，貼回對話，請 AI 重寫這則說明">看不懂</button></div>' + md(n.text)
+    + '<button type="button" class="nq" data-q="' + h(rl) + '" title="複製一段文字，貼回對話，請 AI 重寫這則說明">看不懂</button>'
+    // 問答: only shown when the page is served by `code-mentor serve` (html.qa-on, see 頁內問答 in js-app.js)
+    + '<button type="button" class="qbtn" data-qa="n" data-l="' + (typeof n.line === 'number' ? n.line : '') + '" data-to="' + (typeof n.to === 'number' ? n.to : '') + '" data-s="' + (n.side === 'old' ? 'old' : 'new') + '" title="在浮動視窗裡問 AI 這則說明的問題，回答也顯示在視窗裡"><span class="qi" aria-hidden="true"></span>問答<span class="qc"></span></button></div>' + md(n.text)
     + (n.see ? '<a class="xref" href="javascript:void 0" data-see="' + h(n.see) + '">→ ' + h(seeLabel(n.see)) + '</a>' : '') + '</div>';
 }
 function noteRowInline(list) {
@@ -475,7 +477,7 @@ function mkBlock(ref, notes, opts) {
   var tags = (f.generated && roleOf(f) !== '產生檔' ? '<span class="flag">產生檔</span>' : '') + (f.large ? '<span class="flag">' + (MOD ? '大檔案' : '大修改') + '</span>' : '') + (f._fmt && f._fmt === f.additions + f.deletions ? '<span class="flag">僅格式化</span>' : '');
   var stat = MOD ? '<span class="st">' + (f.loc || 0) + ' 行</span>' : '<span class="st">' + h(f.status) + '</span><span class="add">+' + f.additions + '</span><span class="del">−' + f.deletions + '</span>';
   d.innerHTML = '<div class="fh">' + roleTag(f) + '<span class="p">' + h(f.path) + (r.hunk ? ' <span class="st">' + h(r.hunk.id) + '</span>' : '') + '</span>' + stat + tags
-    + '<span class="sp"></span><a href="#files/' + f.id + '" data-nohead="1">依檔案檢視</a><button type="button" class="pk" data-peek="' + h(f.id) + '" title="在右側視窗看整個檔案與全部說明（核心＋細部），不離開目前頁面">側窗</button><button type="button" class="tg"></button><button type="button" class="fv"></button><button type="button" class="fd">' + (open ? '收合' : '展開') + '</button></div>'
+    + '<span class="sp"></span>' + (typeof qaBtn === 'function' ? qaBtn('f') : '') + '<a href="#files/' + f.id + '" data-nohead="1">依檔案檢視</a><button type="button" class="pk" data-peek="' + h(f.id) + '" title="在右側視窗看整個檔案與全部說明（核心＋細部），不離開目前頁面">側窗</button><button type="button" class="tg"></button><button type="button" class="fv"></button><button type="button" class="fd">' + (open ? '收合' : '展開') + '</button></div>'
     // what the file is and what it is for: whole-file views only (side window, files tab), not every station snippet
     + (opts && opts.forceOpen && g.purpose ? '<div class="fpur"><b>這個檔案：</b>' + inl(g.purpose) + '</div>' : '')
     + (f.generated && (g.explain || g.summary) ? '<div class="explain">' + (g.summary ? '<b>' + inl(g.summary) + '</b>' : '') + md(g.explain) + '</div>' : '')

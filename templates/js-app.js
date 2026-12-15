@@ -195,7 +195,7 @@ function stationCard(u, nums, sc) {
   var s = u.s, d = document.createElement('section'), num = nums ? nums[s.id] : '';
   d.className = 'card'; d.id = (u.mech ? 'm-' : 's-') + s.id;
   var st = ST[s.status];
-  var t = '<div class="prose"><h3>' + (num ? '<span class="num">' + h(num) + '</span>' : '') + (s.change ? '<span class="tag ' + h(s.change) + '">' + h(s.change) + '</span>' : '') + h(s.title || s.id) + (s.shared ? SHARED_CHIP : '') + (st ? '<span class="chip ' + st[0] + '">' + st[1] + '</span>' : '') + '</h3>';
+  var t = '<div class="prose"><h3>' + (num ? '<span class="num">' + h(num) + '</span>' : '') + (s.change ? '<span class="tag ' + h(s.change) + '">' + h(s.change) + '</span>' : '') + h(s.title || s.id) + (s.shared ? SHARED_CHIP : '') + (st ? '<span class="chip ' + st[0] + '">' + st[1] + '</span>' : '') + (u.mech ? '' : '<span class="hdr-r">' + qaBtn('s') + vwBox(s.id) + '</span>') + '</h3>';
   if (s.intuition) t += '<div class="intuition"><div class="ct">直覺</div>' + md(s.intuition) + '</div>';
   if (u.mech) { if (s.problem) t += '<div class="three"><div><b>問題</b> <span class="v">' + inl(s.problem) + '</span></div></div>'; if (s.text) t += md(s.text); }
   else {
@@ -274,7 +274,10 @@ function groupShut(g) { return (GROUPS[g] || []).every(function (id) { var c = c
 function setGroup(g, open, touch) {
   eachSg(g, function (el) { el.classList.toggle('shut', !open); var b = el.querySelector('.sgc'); if (b) b.setAttribute('aria-expanded', String(open)); });
   if (!STFOLD && !touch) return; // with 只展開目前的站 off, only an explicit click folds the cards
-  (GROUPS[g] || []).forEach(function (id) { setCardShut(id, !open); if (touch) { if (open) TOUCH[id] = 1; else delete TOUCH[id]; } });
+  (GROUPS[g] || []).forEach(function (id) {
+    if (open && !touch && vwHas(id)) return; // a station marked 已看 stays folded when the reader scrolls past it
+    setCardShut(id, !open); if (touch) { if (open) TOUCH[id] = 1; else delete TOUCH[id]; }
+  });
 }
 // 全部收合／展開 (the buttons above the list): every group, the way the reader asked, so auto-fold leaves them alone
 function setAllGroups(open) { keepAnchor(null, function () { Object.keys(GROUPS).forEach(function (g) { setGroup(g, open, true); }); }); if (!open) { TOUCH = {}; window.scrollTo(0, 0); } spySoon(); }
@@ -308,7 +311,7 @@ function toggleCard(c) {
 }
 document.addEventListener('click', function (e) {
   var hd = e.target.closest && e.target.closest('.card.fold>.prose>h3');
-  if (hd && !e.target.closest('a,button')) { toggleCard(hd.parentNode.parentNode); return; }
+  if (hd && !e.target.closest('a,button,label,input')) { toggleCard(hd.parentNode.parentNode); return; }
   var b = e.target.closest && e.target.closest('[data-sg]'); if (!b) return;
   var g = b.dataset.sg, sg = b.parentNode, open = sg.classList.contains('shut');
   setGroup(g, open, true); spySoon();
@@ -332,18 +335,24 @@ function viewScenario() {
     var shownIds = {}; shown.forEach(function (s) { shownIds[s.id] = 1; });
     var t = document.createElement('h2'); t.className = 'sc-title'; t.id = 'sc-' + sc.id; t.textContent = (sc.title || sc.id) + (sc.actor ? '（' + sc.actor + '）' : ''); c.appendChild(t);
     toc += '<div class="grp">' + h(sc.title || sc.id) + '</div>';
-    var order = [], parts = {};
+    var order = [], parts = {}, boxes = {};
     shown.forEach(function (s) {
       var gid = s.parent && shownIds[s.parent] ? s.parent : s.id;
-      GROUP_OF[s.id] = gid; if (!GROUPS[gid]) { GROUPS[gid] = []; parts[gid] = { main: '', kids: '' }; order.push(gid); if (!first) first = gid; }
+      GROUP_OF[s.id] = gid;
+      if (!GROUPS[gid]) {
+        GROUPS[gid] = []; parts[gid] = { main: '', kids: '' }; order.push(gid); if (!first) first = gid;
+        // one box per main station and its sub-stations: a folded main station hides its sub-stations, and the
+        // toolbar's focus frame on a main station spans the whole box (report.css .stg)
+        boxes[gid] = document.createElement('div'); boxes[gid].className = 'stg'; c.appendChild(boxes[gid]);
+      }
       GROUPS[gid].push(s.id);
       var card = stationCard({ s: s }, nums, sc);
       card.classList.add('fold'); if (s.parent && gid !== s.id) card.classList.add('sub'); card.dataset.g = gid;
       var hd = card.querySelector('.prose>h3');
       if (hd) { hd.insertAdjacentHTML('afterbegin', '<span class="gcr" aria-hidden="true"></span>'); hd.tabIndex = 0; hd.setAttribute('role', 'button'); hd.title = '點一下收合／展開這一站'; }
-      c.appendChild(card);
+      boxes[gid].appendChild(card);
       // number in its own column so a wrapped title lines up under the title, not under the number
-      var a = '<a class="st' + (gid !== s.id ? ' sub' : '') + '" href="#s-' + h(s.id) + '" data-jump="s-' + h(s.id) + '"><span class="tn">' + h(nums[s.id]) + '.</span><span>' + h(s.title || s.id) + '</span></a>';
+      var a = '<a class="st' + (gid !== s.id ? ' sub' : '') + (vwHas(s.id) ? ' vw' : '') + '" href="#s-' + h(s.id) + '" data-jump="s-' + h(s.id) + '"><span class="tn">' + h(nums[s.id]) + '.</span><span>' + h(s.title || s.id) + '</span></a>';
       if (gid === s.id) parts[gid].main = a; else parts[gid].kids += a;
     });
     order.forEach(function (gid) {
@@ -352,6 +361,9 @@ function viewScenario() {
     });
   });
   ACTIVE = first;
+  toc = vwProgress() + toc;
+  // 已看 stations start folded, whatever 只展開目前的站 says
+  Object.keys(GROUP_OF).forEach(function (id) { if (!vwHas(id)) return; var cd = c.querySelector('#s-' + (window.CSS && CSS.escape ? CSS.escape(id) : id)); if (cd) { cd.classList.add('shut'); var hd = cd.querySelector('.prose>h3'); if (hd) hd.setAttribute('aria-expanded', 'false'); } });
   if (STFOLD) Object.keys(GROUPS).forEach(function (g) { if (g !== first) GROUPS[g].forEach(function (id) { var cd = c.querySelector('#s-' + (window.CSS && CSS.escape ? CSS.escape(id) : id)); if (cd) { cd.classList.add('shut'); var hd = cd.querySelector('.prose>h3'); if (hd) hd.setAttribute('aria-expanded', 'false'); } }); });
   if (!(G.scenarios || []).some(function (s) { return (s.stations || []).length; })) { var e = document.createElement('p'); e.className = 'empty'; e.textContent = '尚未定義情境站。'; c.appendChild(e); }
   return { node: c, toc: toc };
@@ -721,7 +733,7 @@ if (LAYERS.indexOf(LAYER) < 0) LAYER = '整體'; // a value saved by another rep
 function visibleNotes(list) { return (list || []).filter(function (n) { return LAYER !== '整體' || (n.tier || 'core') === 'core'; }); }
 function layerSelect() {
   if (LAYERS.length < 2) return '';
-  return '<label class="layer" title="整體：全部檔案、核心說明。前端／後端／資料模型：只看那一部分，加上細部說明"><select id="layer">'
+  return '<label class="layer" title="檢視：' + LAYER + '\n整體：全部檔案、核心說明。前端／後端／資料模型：只看那一部分，加上細部說明"><select id="layer" aria-label="檢視範圍">'
     + LAYERS.map(function (l) { return '<option value="' + l + '"' + (l === LAYER ? ' selected' : '') + '>' + l + (l === '整體' ? '' : '（' + LAYER_N[l] + ' 檔）') + '</option>'; }).join('') + '</select></label>';
 }
 function layerHint() {
@@ -732,7 +744,7 @@ function layerHint() {
 }
 function setLayer(l) {
   LAYER = LAYERS.indexOf(l) >= 0 ? l : '整體'; lsSet('dg.layer', LAYER === '整體' ? '' : LAYER);
-  var s = document.getElementById('layer'); if (s) s.value = LAYER;
+  var s = document.getElementById('layer'); if (s) { s.value = LAYER; s.parentNode.title = s.parentNode.title.replace(/^檢視：[^\n]*/, '檢視：' + LAYER); }
   cur = null; render();
 }
 document.addEventListener('change', function (e) { if (e.target.id === 'layer') { setLayer(e.target.value); window.scrollTo(0, 0); } });
@@ -775,6 +787,164 @@ document.addEventListener('click', function (e) {
     setTimeout(function () { b.textContent = old; b.classList.remove('ok'); }, 2200);
   });
 });
+// ---- 已看: a station the reader has finished. Per report (the key carries the report folder), so it is kept even
+// though per-report state is otherwise not stored. The value is a fingerprint of the station's code: when a later
+// collect changes that code, the mark no longer matches and the station shows 「看過後有變更」 instead. ----
+// Kept only when served (serve = the reader's working copy). A file opened directly is a quick read: its marks last
+// until the tab is closed.
+var VW_KEY = 'dg.vw.' + (G.workDir || location.pathname), VW_KEEP = /^https?:$/.test(location.protocol);
+var VW = (function () { if (!VW_KEEP) return {}; try { return JSON.parse(lsGet(VW_KEY, '{}')) || {}; } catch (e) { return {}; } })();
+var VW_ST = {}; (G.scenarios || []).forEach(function (sc) { (sc.stations || []).forEach(function (s) { VW_ST[s.id] = s; }); });
+var VW_FP = {};
+function vwFp(id) {
+  if (VW_FP[id]) return VW_FP[id];
+  var s = VW_ST[id], t = '', x = 5381;
+  ((s && s.hunks) || []).forEach(function (ref) {
+    var r = resolve(ref); if (!r) return;
+    t += r.file.path + '\n'; (r.hunk ? [r.hunk] : r.file.hunks).forEach(function (hk) { hk.lines.forEach(function (l) { t += l.t + l.s + '\n'; }); });
+  });
+  for (var i = 0; i < t.length; i++) x = ((x << 5) + x + t.charCodeAt(i)) | 0;
+  return (VW_FP[id] = (x >>> 0).toString(36));
+}
+function vwHas(id) { return VW[id] != null && VW[id] === vwFp(id); }
+function vwChanged(id) { return VW[id] != null && VW[id] !== vwFp(id); }
+function vwBox(id) {
+  return '<label class="vwk" title="標成已看：這一站收合，側欄打勾">' + '<input type="checkbox" data-vw="' + h(id) + '"' + (vwHas(id) ? ' checked' : '') + '>已看</label>'
+    + (vwChanged(id) ? '<span class="chip unverified" title="你標成已看之後，這一站的程式碼又改了">看過後有變更</span>' : '');
+}
+function vwCount() { var ids = Object.keys(GROUP_OF); return [ids.filter(vwHas).length, ids.length]; }
+function vwProgress() { var n = vwCount(); return '<div class="vwp" id="vwp"><span>已看 ' + n[0] + ' / ' + n[1] + ' 站</span><span class="vwt"><i style="width:' + (n[1] ? n[0] / n[1] * 100 : 0) + '%"></i></span></div>'; }
+function vwSet(id, on) {
+  if (on) VW[id] = vwFp(id); else delete VW[id];
+  if (VW_KEEP) lsSet(VW_KEY, JSON.stringify(VW));
+  var c = cardOf(id);
+  if (c) {
+    var ck = c.querySelector('[data-vw]'); if (ck) ck.checked = on;
+    var chg = c.querySelector('.prose>h3 .chip.unverified[title^="你標成"]'); if (chg) chg.remove();
+    keepAnchor(c, function () { setCardShut(id, on); if (on) delete TOUCH[id]; });
+  }
+  Array.prototype.forEach.call($toc.querySelectorAll('a.st'), function (a) { if (a.dataset.jump === 's-' + id) a.classList.toggle('vw', on); });
+  var p = document.getElementById('vwp'); if (p) p.outerHTML = vwProgress();
+  spySoon();
+}
+document.addEventListener('change', function (e) { var k = e.target.dataset && e.target.dataset.vw; if (k) vwSet(k, e.target.checked); });
+
+// ---- 頁內問答: only when the page is served by `code-mentor serve` (lib/qa.mjs). A file opened directly has no
+// server to send to, so no question UI is drawn at all and 看不懂 (copy and paste back) is the only way to ask. ----
+// A 問答 button on every station heading and every note opens a floating chat window for that spot. Each spot is one
+// conversation (thread): follow-up questions go to the same thread, so the AI reads them with the earlier ones.
+var QA = null, QA_SIG = '', QA_CUR = null, QA_SEEN = {};
+function qaOn() { return !!QA; }
+function qaStation(el) { var c = el.closest('.card'); return c && /^s-/.test(c.id) ? c.id.slice(2) : ''; }
+function qaHash(s) { var x = 5381; for (var i = 0; i < s.length; i++) x = ((x << 5) + x + s.charCodeAt(i)) | 0; return (x >>> 0).toString(36); }
+function qaAnswers() { var a = {}; QA.answers.forEach(function (x) { a[x.id] = x; }); return a; }
+function qaOf(thread) { return QA.questions.filter(function (q) { return q.thread === thread; }); }
+// the context a 問答 button stands for: a station heading, or one note (its file, lines and text)
+function qaCtxOf(btn) {
+  var st = qaStation(btn), card = btn.closest('.card'), nb = btn.closest('.nb');
+  var stTitle = card ? ((card.querySelector('.prose>h3 .num') || {}).textContent || '') + ' ' + (VW_ST[st] ? VW_ST[st].title || st : '') : '';
+  var b = btn.closest('.blk'), path = b ? byId[b.dataset.file].path : '';
+  if (!b) return { thread: 's:' + st, station: st, title: '站 ' + stTitle.trim(), sub: '整站的問題' };
+  // the whole file, as this station (or the 依檔案 tab) shows it
+  if (!nb) return { thread: 'f:' + st + ':' + path, station: st, path: path, title: path.slice(path.lastIndexOf('/') + 1), sub: (stTitle.trim() ? '站 ' + stTitle.trim() + '　' : '') + '整個檔案的問題：' + path };
+  var txt = nb.cloneNode(true); Array.prototype.forEach.call(txt.querySelectorAll('.nk,.xref'), function (x) { x.remove(); });
+  var note = txt.textContent.replace(/\s+/g, ' ').trim(), line = +btn.dataset.l || null, to = +btn.dataset.to || null, side = btn.dataset.s;
+  var rng = line ? (side === 'old' ? '舊 ' : '') + 'L' + line + (to && to > line ? '–' + to : '') : '';
+  return { thread: 'n:' + st + ':' + path + ':' + qaHash(rng + note), station: st, path: path, side: side, line: line, to: to, note: note.slice(0, 1000),
+    title: path.slice(path.lastIndexOf('/') + 1) + (rng ? ' ' + rng : ''), sub: (stTitle.trim() ? '站 ' + stTitle.trim() + '　' : '') + note.slice(0, 60) + (note.length > 60 ? '…' : '') };
+}
+function qaBtn(kind) { return '<button type="button" class="qbtn" data-qa="' + kind + '" title="在浮動視窗裡問 AI ' + (kind === 'f' ? '這個檔案' : '這一站') + '的問題，回答也顯示在視窗裡"><span class="qi" aria-hidden="true"></span><span class="qw">問答</span><span class="qc"></span></button>'; }
+// each 問答 button shows how many questions its spot has, and a dot when an answer came in while the window was closed
+function qaBadges() {
+  var ans = qaAnswers();
+  Array.prototype.forEach.call(document.querySelectorAll('.qbtn'), function (b) {
+    var t = b._t || (b._t = qaCtxOf(b).thread), qs = qaOf(t), c = b.querySelector('.qc');
+    c.textContent = qs.length ? String(qs.length) : '';
+    b.classList.toggle('has', !!qs.length);
+    b.classList.toggle('new', qs.some(function (q) { return ans[q.id] && !QA_SEEN[q.id]; }) && !(QA_CUR && QA_CUR.thread === t));
+  });
+}
+function qaPanel() {
+  var p = document.getElementById('qchat'); if (p) return p;
+  document.body.insertAdjacentHTML('beforeend', '<section class="qchat" id="qchat" role="dialog" aria-label="問答" hidden><header><div class="qt"><b></b><span></span></div><button type="button" class="qclose" aria-label="關閉" title="關閉（Esc）">✕</button></header><div class="qlog" aria-live="polite"></div><footer><textarea rows="2" aria-label="你的問題" placeholder="問這裡的問題… Enter 送出、Shift+Enter 換行"></textarea><button type="button" class="qsend" title="送出（Enter）">送出</button></footer><div class="qhint"></div></section>');
+  p = document.getElementById('qchat');
+  var ta = p.querySelector('textarea');
+  p.querySelector('.qclose').addEventListener('click', qaClose);
+  p.querySelector('.qsend').addEventListener('click', qaSend);
+  ta.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); qaSend(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); qaClose(); }
+  });
+  return p;
+}
+function qaRender() {
+  if (!QA_CUR) return;
+  var p = qaPanel(), log = p.querySelector('.qlog'), ans = qaAnswers(), qs = qaOf(QA_CUR.thread);
+  var html = qs.length ? qs.map(function (q) {
+    if (ans[q.id]) QA_SEEN[q.id] = 1;
+    return '<div class="qm me">' + h(q.question).replace(/\n/g, '<br>') + '</div>'
+      + (ans[q.id] ? '<div class="qm ai">' + md(ans[q.id].answer) + '</div>' : '<div class="qm ai wait">' + (QA.listening ? '等待 AI 回答…' : '已排隊：AI 開始聽之後會回答') + '</div>');
+  }).join('') : '<p class="qempty">還沒有問題。問完會留在這裡，之後再打開這個「問答」可以接著問。</p>';
+  if (log.dataset.h !== html) { var end = log.scrollTop + log.clientHeight >= log.scrollHeight - 8; log.innerHTML = html; log.dataset.h = html; if (end || !log.dataset.once) { log.scrollTop = log.scrollHeight; log.dataset.once = '1'; } }
+  p.querySelector('.qhint').textContent = QA.listening ? '' : 'AI 沒在聽：問題會先排隊。請在對話裡請 AI「開始聽頁面問題」。';
+  qaBadges();
+}
+function qaOpen(btn) {
+  QA_CUR = qaCtxOf(btn);
+  var p = qaPanel(), log = p.querySelector('.qlog');
+  p.querySelector('.qt b').textContent = QA_CUR.title; p.querySelector('.qt span').textContent = QA_CUR.sub;
+  log.dataset.h = ''; log.dataset.once = '';
+  p.hidden = false; qaRender();
+  var ta = p.querySelector('textarea'); ta.value = ''; ta.focus();
+}
+function qaClose() { var p = document.getElementById('qchat'); if (p) p.hidden = true; QA_CUR = null; if (QA) qaBadges(); }
+function qaSend() {
+  var p = qaPanel(), ta = p.querySelector('textarea'), btn = p.querySelector('.qsend'), question = ta.value.trim();
+  if (!question || !QA_CUR) return;
+  var c = QA_CUR; btn.disabled = true;
+  fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ thread: c.thread, title: c.title, station: c.station, path: c.path, side: c.side, line: c.line, to: c.to, note: c.note, question: question }) })
+    .then(function (r) { if (!r.ok) throw 0; ta.value = ''; btn.disabled = false; btn.textContent = '送出'; qaPoll(); })
+    .catch(function () { btn.disabled = false; btn.textContent = '重送'; });
+}
+// 問答 is on by default when served; the status pill is also the on/off switch (dg.qa, shared by every report).
+// Off hides every 問答 button and the window; questions already asked stay in qa/ and come back when switched on.
+var QA_EN = lsGet('dg.qa', '') !== 'off';
+function qaPill() {
+  var p = document.getElementById('qap'); if (!p) { document.getElementById('dset').insertAdjacentHTML('afterbegin', '<button type="button" class="qap" id="qap" aria-pressed="true"></button>'); p = document.getElementById('qap'); }
+  var st = !QA_EN ? 'off' : QA.listening ? 'on' : 'idle';
+  p.className = 'qap ' + st; p.setAttribute('aria-pressed', String(QA_EN));
+  // short text: the band is as narrow as the sidebar, and folded (set-min) it shows only the dot
+  p.innerHTML = '<span class="qd" aria-hidden="true"></span><span class="lbl">' + (st === 'off' ? '問答關' : st === 'on' ? 'AI 在聽' : 'AI 沒在聽') + '</span>';
+  p.title = (st === 'off' ? '問答已關閉。點一下打開。'
+    : (st === 'on' ? '問答：AI 在聽。' : '問答：AI 沒在聽，問題會先排隊；請在對話裡請 AI 開始聽（code-mentor qa wait）。')
+      + '\n發問：點站標題、檔案標題或說明右上角的「問答」，在浮動視窗裡問。\n點一下關閉問答。');
+  p.setAttribute('aria-label', p.title);
+  document.documentElement.classList.toggle('qa-on', QA_EN);
+}
+document.addEventListener('click', function (e) {
+  if (!QA || !e.target.closest || !e.target.closest('#qap')) return;
+  QA_EN = !QA_EN; lsSet('dg.qa', QA_EN ? '' : 'off');
+  if (!QA_EN) qaClose();
+  qaPill(); if (QA_EN) qaBadges();
+});
+function qaPoll() {
+  fetch('/api/qa', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (s) {
+    var first = !QA; QA = s; qaPill();
+    var sig = JSON.stringify([s.questions.length, s.answers.length, s.listening]);
+    if (first || sig !== QA_SIG) { QA_SIG = sig; qaRender(); qaBadges(); }
+  }, function () { /* serve stopped: keep what is shown */ });
+}
+document.addEventListener('click', function (e) {
+  var b = QA && QA_EN && e.target.closest && e.target.closest('.qbtn'); if (!b) return;
+  e.preventDefault(); e.stopPropagation(); // on a station heading the click must not fold the station
+  var p = document.getElementById('qchat');
+  if (p && !p.hidden && QA_CUR && QA_CUR.thread === qaCtxOf(b).thread) qaClose(); else qaOpen(b);
+}, true);
+if (/^https?:$/.test(location.protocol)) {
+  // station cards and note rows are drawn per tab and per block: give the new ones their counts
+  new MutationObserver(function () { if (QA && !qaBadges._t) qaBadges._t = setTimeout(function () { qaBadges._t = 0; qaBadges(); }, 50); }).observe(document.getElementById('main'), { childList: true, subtree: true });
+  qaPoll(); setInterval(qaPoll, 3000);
+}
 function viewFiles() {
   var c = document.createDocumentFragment(), toc = '';
   FWRAPS.length = 0;

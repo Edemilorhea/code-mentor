@@ -31,7 +31,7 @@ allowed-tools: Bash(code-mentor *)
 | 流程第 4.6 步：所有站寫完之後、`check` 之前（`概覽` 不讀） | `references/tables.md` | 資料表 `tables`、`noTables` |
 | 流程第 5 步（只有 `教學`） | `references/logic.md` | 邏輯導讀 `logic`（「邏輯與機制」分頁） |
 | `guide.json` 已存在；或使用者說加深、看不懂 | `references/update.md` | 更新／重做模式、加深、只改一站 |
-| 使用者要即時預覽 | `references/serve.md` | `serve` 的啟動與停止 |
+| 使用者要即時預覽，或要在頁面上直接問答 | `references/serve.md` | `serve` 的啟動與停止、頁內問答（`qa wait`／`qa answer`） |
 
 `check` 的訊息指出某個欄位有問題，而你還沒讀它對應的那一份時，先讀再修。
 
@@ -108,6 +108,7 @@ code-mentor 只負責 diff 的收集、渲染與覆蓋檢查。講解內容由�
 - 產出位置：`.code-mentor/output/docs/<來源>-<hash>/`，每個分支／MR／range 一個資料夾，裡面有 `diff.json`、`guide.json`、`index.html`、`guide.md`、`diagrams/`（`.code-mentor/` 會自動被 git 忽略）。
 - **工作資料夾以 `collect` 印出的「工作資料夾：」為準**，`guide.json` 一律寫在那裡。不要寫 `.code-mentor/guide.json`（舊版位置，已不使用）。
 - 同一個來源再跑 `collect` 預設沿用並覆蓋那個資料夾（`diff.json` 更新、`guide.json` 沿用、`build` 覆蓋報告），不要問使用者。只有使用者說「開新副本」「另存一份」「不要蓋掉」時才加 `--new`（工具 `new: true`），會另開 `-2`、`-3`。
+- **只在兩個時點自動開啟 HTML**：第 3.5 步的草稿（請使用者確認功能總覽），和第 8 步的成品。製作過程中其他的 `build`（中途確認、修 `check` 錯誤、平行寫手回來後、update 模式中途）都不開，只看指令輸出。`serve` 也不自動開，網址交給使用者。
 - `show`／`check`／`build`／`serve` 預設用最近一次 `collect` 的資料夾。同一個 repo 可能有別的工作階段在 collect，所以工具模式下呼叫時都帶上 `dir`（填 collect 回報的路徑），並確認 `check`／`build` 印出的工作資料夾正確。
 
 ## 先選範圍：Diff 或模組
@@ -194,7 +195,7 @@ code-mentor 只負責 diff 的收集、渲染與覆蓋檢查。講解內容由�
 5. 只有 `教學` 等級：讀 `references/logic.md`，挑出含決策、轉換或規則的核心方法，填 `logic`。一次寫一個 section，寫完就存檔。沒有這類方法（純接線、設定）時可以不填。
 6. `code-mentor check`：修到 0 個錯誤；它只檢查格式與覆蓋，不代表講解內容正確。抽查主要情境、產生檔說明與行註解，刪除套版或沒有證據的說法。中途想知道還有哪些檔案沒涵蓋，也跑 `check`，不要為此重讀 `guide.json`。
 7. `code-mentor build`（不加 `--draft`）：在工作資料夾產生 `index.html` 與 `guide.md`（覆蓋上一次的）。
-8. 告訴使用者 HTML 路徑並開啟它（Windows `start`、macOS `open`、Linux `xdg-open`）。
+8. 成品：告訴使用者 HTML 路徑並開啟它（Windows `start`、macOS `open`、Linux `xdg-open`）。這是除了第 3.5 步草稿之外，唯一自動開啟的時點。
 
 **對話被壓縮、要重新載入本 skill 時**（只剩「skill 已載入」的摘要）：重新載入後先跑 `check`，從第一個還沒有註解的站接著寫。已寫完的站不要再 `show`，也不要讀整份 `guide.json`。`references/` 的內容也會一起被移出對話：只重讀目前這一步對應的那一份。
 

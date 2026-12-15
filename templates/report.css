@@ -74,6 +74,18 @@ b,strong{font-weight:600;color:var(--fg)}
 .dg-set>.pb{display:flex;gap:6px;width:100%}
 .dg-set>.pb button{flex:1;appearance:none;font:500 calc(12px*var(--ui))/1.3 var(--font-sans);min-height:34px;padding:4px 6px;border:1px solid var(--line-strong);background:var(--surface);color:var(--fg);border-radius:8px;cursor:pointer}
 .dg-set>.pb button:hover{background:var(--sunken)}
+.dg-set>.pb button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.dg-set>.pb svg{width:16px;height:16px;flex:none}
+/* sidebar shown: the band has room for words, so the file buttons keep their names and drop the icon */
+@media(min-width:1160px){:root:not(.toc-off) .dg-set>.pb svg{display:none}}
+/* no sidebar (hidden, or a narrow window): every control in the corner is an icon in one row; names are in tooltips */
+@media(max-width:1159.98px){.dg-set{flex-direction:row;align-items:center;gap:6px}.dg-set>.pb{width:auto}.dg-set>.pb button{flex:none;width:34px;padding:0}}
+.toc-off .dg-set{flex-direction:row;align-items:center;gap:6px}
+.toc-off .dg-set>.pb{width:auto}.toc-off .dg-set>.pb button{flex:none;width:34px;padding:0}
+/* the layer select as an icon: the chosen value is in its tooltip, the list opens as usual */
+@media(max-width:1159.98px){.dg-set .layer select{width:34px;height:34px;padding:0;color:transparent;background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23a0a0ad' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M12 4l8 4-8 4-8-4z M4 12l8 4 8-4 M4 16l8 4 8-4'/%3E%3C/svg%3E") no-repeat center}}
+.toc-off .dg-set .layer select{width:34px;height:34px;padding:0;color:transparent;background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23a0a0ad' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M12 4l8 4-8 4-8-4z M4 12l8 4 8-4 M4 16l8 4 8-4'/%3E%3C/svg%3E") no-repeat center}
+.dg-set .layer option{color:var(--fg);background:var(--surface)}
 @media(min-width:1160px){:root:not(.toc-off) .dg-set>.pb{width:calc(var(--toc-w) + var(--gutter) - 24px)}}
 @media(max-width:1159.98px){.dg-set>.pb{max-width:calc(100vw - 2*var(--gutter))}}
 .toc-off .dg-set>.pb{max-width:calc(100vw - 2*var(--gutter))}
@@ -186,10 +198,21 @@ a.stl{color:var(--accent);text-decoration:underline dotted;text-underline-offset
 .card.fold>.prose>h3 .gcr{flex:none;display:inline-block;width:7px;height:7px;margin-right:.45em;border:solid var(--muted);border-width:0 1.6px 1.6px 0;transform:rotate(45deg) translateY(-3px);transition:transform .12s}
 .card.fold.shut>.prose>h3 .gcr{transform:rotate(-45deg) translateY(-1px)}
 .card.fold.shut{gap:0}
-/* the station the floating toolbar acts on (o folds it), like .blk.cur for a code card */
-.card.fold.cur>.prose>h3{box-shadow:0 0 0 2px #3b82f6;border-radius:4px}
+/* the station the floating toolbar acts on (o folds it), like .blk.cur for a code card: the frame spans the station's
+   whole range; on a main station that is its box (.stg) with the sub-stations */
+.card.fold.sub.cur,.stg:has(>.card.fold.cur:first-child){outline:2px solid #3b82f6;outline-offset:6px;border-radius:6px}
+.stg:has(>.card.fold.cur:first-child){border-top-color:transparent}
+/* the frame above already marks it: no second ring on the focused heading */
+.card.fold.cur>.prose>h3:focus-visible{outline:none}
+/* a folded main station hides its sub-stations */
+.stg:has(>.card.fold.shut:first-child)>.card.sub{display:none}
 .card.fold.shut>*:not(.prose),.card.fold.shut>.prose>*:not(h3){display:none}
-.card.fold.sub{margin-left:20px;padding-left:16px;border-left:2px solid var(--line)}
+/* sub-stations: one continuous guide line on the left, no top rule (a top rule plus the left line drew a corner at each card) */
+.card.fold.sub{margin:0 0 0 20px;padding:12px 0 12px 16px;border-top:0;border-left:2px solid var(--line)}
+.stg>.card.fold:first-child:not(.shut){margin-bottom:12px}
+/* the box carries the main station's top rule and spacing, so the focus frame does not cut through a rule */
+.stg{margin:32px 0;padding-top:24px;border-top:1px solid var(--line)}
+.stg>.card.fold:first-child{margin-top:0;padding-top:0;border-top:0}
 .card.fold.sub>.prose>h3{font-size:calc(19px*var(--ui))}
 .tools button{appearance:none;font:500 calc(12px*var(--ui))/1 var(--font-sans);border:1px solid var(--line-strong);background:var(--surface);color:var(--fg);border-radius:6px;padding:5px 9px;margin-left:6px;cursor:pointer}
 .tools button:hover{background:var(--sunken)}.tools .meta{margin-left:12px}
@@ -233,6 +256,67 @@ details.commits{font-size:var(--fs-sm);margin:8px 0;color:var(--muted)}
 .nb .nq:hover{border-color:var(--line-strong);color:var(--fg)}
 .nb .nq.ok{color:var(--accent);opacity:1}
 @media(hover:none){.nb .nq{opacity:1}}
+/* 問 AI next to 看不懂: only when served (html.qa-on); a file opened directly has no question UI at all */
+/* 問答 button on station headings and notes: always visible (not hover-only like 看不懂), so the reader sees the page
+   can be asked; a count shows how many questions that spot has, a dot an answer not read yet */
+.qbtn{display:none;appearance:none;align-items:center;gap:5px;border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);background:var(--accent-soft);color:var(--accent);font:500 calc(12px*var(--ui))/1 var(--font-sans);padding:4px 9px;border-radius:6px;cursor:pointer;white-space:nowrap;position:relative}
+.qa-on .qbtn{display:inline-flex}
+.qbtn:hover{border-color:var(--accent)}
+.qbtn .qi{width:13px;height:11px;border:1.6px solid currentColor;border-radius:3px;position:relative;box-sizing:border-box}
+.qbtn .qi::after{content:"";position:absolute;left:2px;bottom:-4px;border:3px solid transparent;border-top-color:currentColor;border-left-color:currentColor}
+.qbtn .qc:empty{display:none}
+.qbtn .qc{min-width:16px;padding:0 4px;border-radius:8px;background:var(--accent-fill);color:var(--on-accent);font:600 calc(10.5px*var(--ui))/16px var(--font-sans);text-align:center}
+.qbtn.new::before{content:"";position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;background:var(--new);box-shadow:0 0 0 2px var(--surface)}
+/* the file header is already full of buttons: an icon (and count) only, the name is in the tooltip */
+.fh .qbtn{padding:5px 7px}.fh .qbtn .qw{display:none}
+.nb .qbtn{padding:3px 7px;margin-left:4px;font-size:calc(11.5px*var(--ui))}
+.qa-on .nb .nq{margin-left:auto}
+.card>.prose>h3 .hdr-r{margin-left:auto;display:inline-flex;gap:8px;align-items:center}
+.card>.prose>h3 .hdr-r .vwk{margin-left:0}
+/* the floating chat window: bottom-right, above the toolbar; one conversation per 問答 button */
+.qchat{position:fixed;right:24px;bottom:84px;z-index:60;width:min(420px,calc(100vw - 32px));height:min(560px,calc(100vh - 140px));display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line-strong);border-radius:12px;box-shadow:0 16px 48px rgba(0,0,0,.45);font:400 calc(14px*var(--ui))/1.55 var(--font-sans);color:var(--fg)}
+.qchat[hidden]{display:none}
+.qchat header{display:flex;align-items:flex-start;gap:8px;padding:12px 12px 10px 16px;border-bottom:1px solid var(--line)}
+.qchat .qt{flex:1;min-width:0}.qchat .qt b{display:block;overflow-wrap:anywhere}
+.qchat .qt span{display:block;color:var(--muted);font-size:calc(12px*var(--ui));overflow-wrap:anywhere}
+.qchat .qclose{appearance:none;border:0;background:none;color:var(--muted);font-size:16px;width:28px;height:28px;border-radius:6px;cursor:pointer}
+.qchat .qclose:hover{background:var(--sunken);color:var(--fg)}
+.qchat .qlog{flex:1;overflow-y:auto;padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+.qchat .qm{max-width:88%;padding:7px 11px;border-radius:12px;overflow-wrap:anywhere}
+.qchat .qm.me{align-self:flex-end;background:var(--accent-fill);color:var(--on-accent);border-bottom-right-radius:4px}
+.qchat .qm.ai{align-self:flex-start;background:var(--sunken);border:1px solid var(--line);border-bottom-left-radius:4px}
+.qchat .qm.ai.wait{color:var(--muted);font-style:italic;border-style:dashed;background:none}
+.qchat .qempty{color:var(--faint);margin:auto 0;text-align:center;font-size:calc(13px*var(--ui))}
+.qchat footer{display:flex;gap:8px;align-items:flex-end;padding:10px 12px;border-top:1px solid var(--line)}
+.qchat textarea{flex:1;resize:none;max-height:140px;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line-strong);border-radius:8px;padding:7px 9px}
+.qchat textarea:focus{border-color:var(--accent-fill);outline:none}
+.qchat .qsend{appearance:none;border:0;border-radius:8px;padding:8px 14px;background:var(--accent-fill);color:var(--on-accent);font:600 calc(13px*var(--ui))/1 var(--font-sans);cursor:pointer}
+.qchat .qsend:disabled{opacity:.5;cursor:default}
+.qchat .qhint:empty{display:none}
+.qchat .qhint{padding:0 14px 10px;color:var(--decide);font-size:calc(12px*var(--ui))}
+/* 已看: checkbox at the end of a station heading; the sidebar link gets a tick; progress bar on top of the sidebar */
+.vwk{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--line-strong);border-radius:6px;font:500 calc(12.5px*var(--ui))/1 var(--font-sans);color:var(--muted);cursor:pointer;white-space:nowrap;user-select:none}
+.vwk:hover{color:var(--fg);background:var(--sunken)}
+.vwk input{margin:0;accent-color:var(--new)}
+.vwk:has(input:checked){color:var(--new);border-color:color-mix(in srgb,var(--new) 45%,transparent);background:var(--new-soft)}
+.card.fold:has(.vwk input:checked)>.prose>h3{opacity:.62}
+.dg-toc a.st.vw{color:var(--faint)}
+.dg-toc a.st.vw .tn::after{content:" ✓";color:var(--new)}
+.vwp{margin:0 12px 8px;font:500 calc(12px*var(--ui))/1.3 var(--font-sans);color:var(--muted)}
+.vwp .vwt{display:block;height:3px;margin-top:5px;border-radius:2px;background:var(--line)}
+.vwp i{display:block;height:100%;border-radius:2px;background:var(--new);transition:width .2s}
+.qap{appearance:none;display:inline-flex;align-items:center;gap:6px;font:500 calc(12.5px*var(--ui))/1.3 var(--font-sans);padding:4px 10px;border-radius:999px;border:1px solid;cursor:pointer;white-space:nowrap}
+.qap:hover{filter:brightness(1.15)}
+.qap.off{color:var(--faint);background:var(--surface);border-color:var(--line-strong)}
+.qap.off .qd{background:none;border:1.6px solid currentColor;box-sizing:border-box;position:relative}
+.qap.off .qd::after{content:"";position:absolute;left:50%;top:-3px;width:1.6px;height:12px;background:currentColor;transform:translateX(-50%) rotate(45deg)}
+.qap .qd{width:8px;height:8px;border-radius:50%;background:currentColor}
+.qap.idle .qd{background:none;border:1.6px solid currentColor;box-sizing:border-box}
+.qap.on{color:var(--new);background:var(--new-soft);border-color:color-mix(in srgb,var(--new) 40%,transparent)}
+.qap.idle{color:var(--decide);background:var(--decide-soft);border-color:color-mix(in srgb,var(--decide) 40%,transparent)}
+/* folded settings band (set-min): icons only, so the status is just its dot */
+.set-min .qap,.toc-off .qap{padding:0;width:34px;height:34px;justify-content:center;border-radius:8px}
+@media(max-width:1159.98px){.qap{padding:0;width:34px;height:34px;justify-content:center;border-radius:8px}}
 .tabs a{padding:14px 14px 12px;margin-bottom:-1px;color:var(--muted);text-decoration:none;font:500 calc(15px*var(--ui))/1.2 var(--font-sans);border-bottom:2px solid transparent;white-space:nowrap}
 .tabs a:hover{color:var(--fg)}.tabs a.on{color:var(--fg);border-bottom-color:var(--accent-fill)}
 .content{padding-top:48px}
