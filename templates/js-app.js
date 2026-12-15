@@ -1093,7 +1093,7 @@ document.getElementById('dset').insertAdjacentHTML('afterbegin', layerSelect());
   var measure = function () { root.style.setProperty('--set-h', set.offsetHeight + 'px'); };
   var apply = function (min) {
     root.classList.toggle('set-min', min);
-    btn.title = min ? '展開檢視與收合按鈕' : '收合檢視與收合按鈕，只留顯示設定'; btn.setAttribute('aria-label', btn.title);
+    btn.title = min ? '展開檢視與收合按鈕' : '收合成圖示，只留顯示設定'; btn.setAttribute('aria-label', btn.title);
     btn.setAttribute('aria-expanded', min ? 'false' : 'true'); measure();
   };
   apply(lsGet('dg.setmin', '') === '1');

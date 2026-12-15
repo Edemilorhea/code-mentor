@@ -626,19 +626,37 @@ var KEYSET = lsGet('dg.keys', '') === 'vim' ? 'vim' : 'std', setKeys = function 
     if (!b || !b.isConnected || !b.offsetParent) return false;
     var r = b.getBoundingClientRect(); return r.bottom > 0 && r.top < window.innerHeight;
   }
+  // A station card of 依情境 (.card.fold) is a target too: the toolbar then acts on the station (o folds it) and the
+  // code-only buttons are disabled. Its own part is the heading and text above its first visible code card; the code
+  // cards inside a folded station are display:none (no offsetParent), so picking, n / Shift+n and ] / [ skip them.
+  function isSt(b) { return !!b && b.classList.contains('card'); }
+  function stations() { return [].filter.call(document.querySelectorAll('.card.fold'), function (c) { return c.offsetParent && !c.closest('.dg-peek'); }); }
+  function zone(b) {
+    var r = b.getBoundingClientRect(); if (!isSt(b)) return r;
+    var bs = b.querySelectorAll('.blk'), bot = r.bottom;
+    for (var i = 0; i < bs.length; i++) if (bs[i].offsetParent) { bot = bs[i].getBoundingClientRect().top; break; }
+    return { top: r.top, bottom: bot };
+  }
   function pick() {
     var pb = peekBlk(); if (pb) return pb;
     if (onScreen(pinned)) return pinned;
     pinned = null;
     var y = midY(), best = null, bd = Infinity;
-    BLOCKS.forEach(function (b) {
+    BLOCKS.concat(stations()).forEach(function (b) {
       if (!b.isConnected || !b.offsetParent) return;
-      var r = b.getBoundingClientRect(); if (r.bottom < 0 || r.top > window.innerHeight) return;
+      var r = zone(b); if (r.bottom < 0 || r.top > window.innerHeight) return;
       var d = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
       if (d < bd) { bd = d; best = b; }
     });
     return best;
   }
+  // the station's number and title, without its change tag and chips
+  function stName(c) {
+    var h3 = c.querySelector('.prose>h3'), n = h3 && h3.querySelector('.num');
+    var t = h3 ? [].filter.call(h3.childNodes, function (x) { return x.nodeType === 3; }).map(function (x) { return x.textContent; }).join('').trim() : '';
+    return '站 ' + (n ? n.textContent + ' ' : '') + t;
+  }
+  var CODE = ['peek', 'mode', 'full', 'wrap', 'u20', 'uall', 'd20', 'dall', 'c20', 'call', 'fs-', 'fsv', 'fs+'];
   // The hunk that x, u, d and c act on: the one chosen with ] / [ / x while it is still on screen,
   // else the hunk header nearest above the reading line, else the first one. Null when the card has no hunk headers.
   function targetHunk(b) {
@@ -720,19 +738,24 @@ var KEYSET = lsGet('dg.keys', '') === 'vim' ? 'vim' : 'std', setKeys = function 
     if (b !== cur) { if (cur) cur.classList.remove('cur'); cur = b; if (cur) cur.classList.add('cur'); }
     // a hidden toolbar still tracks the current block and its button states, so the shortcuts keep working
     tb.hidden = !cur || OFF; if (!cur) return;
-    var f = byId[cur.dataset.file], open = cur.dataset.open === '1', C = VIEW.tb === 'compact' || fitC;
+    var st = isSt(cur), open = st ? !cur.classList.contains('shut') : cur.dataset.open === '1', C = VIEW.tb === 'compact' || fitC;
     tb.classList.toggle('compact', C);
-    // the whole file name, plus the folders that tell same-named files apart (FLABEL, js-app.js)
-    var fl = typeof FLABEL !== 'undefined' && FLABEL[f.id];
-    q('.nm').textContent = fl ? (fl.dir ? fl.dir + '/' : '') + fl.name : f.path; q('.nm').title = nmTip(f.path);
+    // on a station the code-only buttons do nothing; the code-card branches below set their own states again
+    CODE.forEach(function (a) { q('[data-tb="' + a + '"]').disabled = st; });
+    if (st) { var sn = stName(cur); q('.nm').textContent = sn; q('.nm').title = nmTip(sn); }
+    else {
+      // the whole file name, plus the folders that tell same-named files apart (FLABEL, js-app.js)
+      var f = byId[cur.dataset.file], fl = typeof FLABEL !== 'undefined' && FLABEL[f.id];
+      q('.nm').textContent = fl ? (fl.dir ? fl.dir + '/' : '') + fl.name : f.path; q('.nm').title = nmTip(f.path);
+    }
     // full text, or a symbol in compact mode; the tooltip always carries the full meaning
-    var lab = function (a, full, short) { var el = q('[data-tb=' + a + ']'); if (el.dataset.tip == null) el.dataset.tip = el.title || ''; el.textContent = C ? short : full; el.title = (el.dataset.tip || full) + keyTip(a); };
-    lab('open', open ? '收合檔案' : '展開檔案', open ? '▾' : '▸');
+    var lab = function (a, full, short) { var el = q('[data-tb="' + a + '"]'); if (el.dataset.tip == null) el.dataset.tip = el.title || ''; el.textContent = C ? short : full; el.title = (el.dataset.tip || full) + keyTip(a); };
+    lab('open', st ? (open ? '收合這一站' : '展開這一站') : (open ? '收合檔案' : '展開檔案'), open ? '▾' : '▸');
     var inPeek = !!cur.closest('.dg-peek');
     lab('peek', inPeek ? '關閉側窗' : '開側窗', inPeek ? '✕' : '⧉');
     q('[data-tb=peek]').classList.toggle('on', inPeek);
     lab('mode', modeOf(cur) === 'sbs' ? '改單欄' : '改並排', modeOf(cur) === 'sbs' ? '▤' : '◫');
-    q('[data-tb=mode]').disabled = MOD; // module mode is single column only
+    q('[data-tb=mode]').disabled = st || MOD; // module mode is single column only
     lab('full', fullOf(cur) ? '只看重點' : '看完整', fullOf(cur) ? '◎' : '▣');
     lab('wrap', wrapOf(cur) ? '不換行' : '自動換行', wrapOf(cur) ? '→' : '↩');
     lab('notes', '說明：' + NOTE_NAME[NOTES], NOTES === 'show' ? '✎' : NOTES === 'peek' ? '…' : '⊘');
@@ -815,7 +838,8 @@ var KEYSET = lsGet('dg.keys', '') === 'vim' ? 'vim' : 'std', setKeys = function 
   // The card's header lands just below the sticky tab bar and takes keyboard focus.
   function jump(dir) {
     if (peekBlk()) return; // the side window shows one file: there is no next card there
-    var list = BLOCKS.filter(function (b) { return b.isConnected && b.offsetParent && !b.closest('.dg-peek'); });
+    // code cards and station headings; the code cards of a folded station are hidden, so they drop out here
+    var list = BLOCKS.filter(function (b) { return b.isConnected && b.offsetParent && !b.closest('.dg-peek'); }).concat(stations());
     if (!list.length) return;
     list.sort(function (a, b) { return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1; });
     var bar = document.querySelector('.tabbar'), top = (bar ? bar.getBoundingClientRect().bottom : 0) + 8;
@@ -826,7 +850,8 @@ var KEYSET = lsGet('dg.keys', '') === 'vim' ? 'vim' : 'std', setKeys = function 
     if (!next) return;
     window.scrollBy(0, next.getBoundingClientRect().top - top);
     pinned = next;
-    var fh = next.querySelector('.fh'); if (fh) { fh.setAttribute('tabindex', '-1'); fh.focus({ preventScroll: true }); }
+    var fh = next.querySelector(isSt(next) ? '.prose>h3' : '.fh'); // a station heading already has tabIndex 0 (Enter folds it)
+    if (fh) { if (!isSt(next)) fh.setAttribute('tabindex', '-1'); fh.focus({ preventScroll: true }); }
     update();
   }
   // ] / [: the next or previous hunk header in page order, across cards (folded cards are skipped, folded hunks are not).
@@ -876,7 +901,7 @@ var KEYSET = lsGet('dg.keys', '') === 'vim' ? 'vim' : 'std', setKeys = function 
     if (!cur.closest('.dg-peek')) pinned = cur; // folding the card must not hand "current" to a neighbour
     if (a === 'hide') return setOff(true);
     if (a === 'more') return menu(q('.tbmenu').hidden);
-    if (a === 'open') cur.toggle();
+    if (a === 'open') { if (isSt(cur)) toggleCard(cur); else cur.toggle(); } // toggleCard: js-app.js, same as clicking the heading
     else if (a === 'peek') { if (cur.closest('.dg-peek')) closePeek(); else peekFile(cur.dataset.file); }
     else if (a === 'mode') cur.querySelector('.tg').click();
     else if (a === 'full') cur.querySelector('.fv').click();
@@ -937,7 +962,7 @@ var KEYSET = lsGet('dg.keys', '') === 'vim' ? 'vim' : 'std', setKeys = function 
     K('hnext', '檔案與區塊', '下一個區塊', ']', null, function () { jumpHunk(1); }),
     K('hprev', '檔案與區塊', '上一個區塊', '[', null, function () { jumpHunk(-1); }),
     K('hunk', '檔案與區塊', '收合／展開區塊', 'x', null, function () { toggleHunk(); }),
-    K('open', '檔案與區塊', '收合／展開檔案', 'o'),
+    K('open', '檔案與區塊', '收合／展開檔案（對準站標題時：這一站）', 'o'),
     K('peek', '檔案與區塊', '開／關側窗', 'p'),
     K('peekMax', '檔案與區塊', '最大化／還原側窗', 'P', null, function () { return togglePeekMax(); }),
     K('tb', '檔案與區塊', '顯示／收合工具列', 't', null, function () { setOff(!OFF); }),
@@ -1032,7 +1057,8 @@ var KEYSET = lsGet('dg.keys', '') === 'vim' ? 'vim' : 'std', setKeys = function 
   window.addEventListener('resize', later);
   window.addEventListener('hashchange', function () { setTimeout(later, 50); });
   document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('.blk'); if (b && !b.closest('.dg-peek')) pinned = b;
+    var hd = e.target.closest && e.target.closest('.card.fold>.prose>h3');
+    var b = hd ? hd.parentNode.parentNode : e.target.closest && e.target.closest('.blk'); if (b && !b.closest('.dg-peek')) pinned = b;
     setTimeout(later, 0);
   });
   window.addEventListener('wheel', function () { pinned = null; }, { passive: true });
