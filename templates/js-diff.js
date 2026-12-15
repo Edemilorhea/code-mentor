@@ -221,7 +221,8 @@ function hunkHtml(f, hk, ns, mode, lang, b, focus, hideFmt) {
   }
   var closed = !!b._hunkClosed[hk.id];
   var o = ['<tr class="h"><td colspan="4"><button type="button" class="hunk-toggle" data-hunk-toggle="' + h(hk.id) + '" aria-expanded="' + (!closed) + '" title="收合／展開區塊（快捷鍵 x）" aria-label="區塊 ' + index + '/' + total + '：收合或展開（快捷鍵 x）"><span class="hunk-caret" aria-hidden="true">' + (closed ? '▸' : '▾') + '</span>' + label + '<span class="hh">' + h(hk.header) + '</span></button></td></tr>'];
-  if (closed) return o.join('');
+  // a folded hunk says what it hides, so the unchanged lines after it are not read as its content
+  if (closed) return o.concat('<tr class="gap"><td colspan="4"><button type="button" data-hunk-open="' + h(hk.id) + '">⋯ 已收合這個區塊（' + (MOD ? '' : '舊 ' + oldRange + ' · ') + '新 ' + newRange + '），點開</button></td></tr>').join('');
   var cr = focus && rows.some(hasNote) ? coreRanges(ns) : null, keep = null, i = 0;
   if (focus && !cr) {
     keep = {};
@@ -526,9 +527,9 @@ function mkBlock(ref, notes, opts) {
     if (sc.scrollLeft !== x0) e.preventDefault();
   }, { passive: false });
   bd.addEventListener('click', function (e) {
-    var bt = e.target.closest && e.target.closest('button[data-hunk-toggle],button[data-gap],button[data-fold],button[data-refold]'); if (!bt) return;
-    if (bt.dataset.hunkToggle) {
-      var id = bt.dataset.hunkToggle;
+    var bt = e.target.closest && e.target.closest('button[data-hunk-toggle],button[data-hunk-open],button[data-gap],button[data-fold],button[data-refold]'); if (!bt) return;
+    if (bt.dataset.hunkToggle || bt.dataset.hunkOpen) {
+      var id = bt.dataset.hunkToggle || bt.dataset.hunkOpen;
       d._selectedHunk = id; // x (toolbar shortcuts) acts on the last hunk the reader toggled
       if (d._hunkClosed[id]) delete d._hunkClosed[id]; else d._hunkClosed[id] = 1;
       d.keepTop(function () { fillBlock(d, true); });

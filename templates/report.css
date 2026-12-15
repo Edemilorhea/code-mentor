@@ -338,6 +338,9 @@ table.sbs td.m+td.no{border-left:1px solid var(--line)}
 table.df tr.h td{background:var(--hunk-bg);color:var(--muted);padding:4px 12px;white-space:pre-wrap}
 table.df tr.h .hunk-toggle{appearance:none;display:block;width:100%;padding:0;border:0;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer;white-space:normal}
 table.df tr.h .hunk-toggle:hover .hi{color:var(--accent)}
+/* the selected bar (tr.h.selected) already marks the hunk; the page-wide focus ring would box the whole row */
+table.df tr.h .hunk-toggle:focus-visible{outline:none}
+table.df tr.h .hunk-toggle:focus-visible .hi{text-decoration:underline;text-underline-offset:3px}
 /* x acts on the selected hunk; keep its header clear of the sticky tab bar and the floating toolbar */
 table.df tr.h .hunk-toggle{scroll-margin:72px 0 88px}
 table.df tr.h.selected td{box-shadow:inset 3px 0 0 var(--accent)}

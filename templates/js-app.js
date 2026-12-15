@@ -448,10 +448,16 @@ var HAS_OV = (G.features || []).length > 0 || BIZ_RULES.length > 0 || SCHEMA_CH.
 function ruleRef(id) { for (var i = 0; i < BIZ_RULES.length; i++) if (BIZ_RULES[i].id === id) return BIZ_RULES[i]; return null; }
 function idList(v) { return v == null || v === '' ? [] : [].concat(v); }
 // "為了／服務規則" links from a spine step or a column back to the rule it serves
+// rule id -> true when a feature card holds its r-<id> anchor; other rules show as plain text, not a dead link
+var RULE_HOME = null;
+function ruleHome(id) {
+  if (!RULE_HOME) { RULE_HOME = {}; (G.features || []).forEach(function (f) { featureRuleIds(f).forEach(function (x) { RULE_HOME[x] = true; }); }); }
+  return RULE_HOME[id];
+}
 function ruleLinks(v, label, cls) {
   return idList(v).map(function (id) {
-    var r = ruleRef(id);
-    return '<div class="' + cls + '"><a href="#overview" data-go="r-' + h(id) + '">' + label + '：<span class="num">' + h(id) + '</span>' + h(r ? r.rule || '' : '') + '</a></div>';
+    var r = ruleRef(id), t = label + '：<span class="num">' + h(id) + '</span>' + h(r ? r.rule || '' : '');
+    return '<div class="' + cls + '">' + (ruleHome(id) ? '<a href="#overview" data-go="r-' + h(id) + '">' + t + '</a>' : t) + '</div>';
   }).join('');
 }
 // "Table.Column" -> the 資料表 card holding that table (table/name/entity, case-insensitive)
@@ -472,10 +478,12 @@ function featureRuleIds(f) {
 }
 function featureRuleRows(f) {
   var legacy = !f.requirement && !f.constraint && !f.support && !f.what && !f.why;
-  return legacy ? featureRuleIds(f).map(function (id) {
+  return featureRuleIds(f).map(function (id) {
     var r = ruleRef(id);
+    // cards with their own requirement text keep only the anchor, so links from spines and tables land on the card
+    if (!legacy) return r ? '<span id="r-' + h(r.id) + '"></span>' : '';
     return r ? '<div class="rule" id="r-' + h(r.id) + '"><b>需求</b> <span class="v">' + inl(r.rule || '') + '</span></div>' : '<div class="rule"><b>需求</b> <span class="v">' + h(id) + '</span></div>';
-  }).join('') : '';
+  }).join('');
 }
 // 資料庫改動: every schema change, what breaks when it is not applied, and how to apply it
 function schemaCard() {
