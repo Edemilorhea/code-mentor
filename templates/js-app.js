@@ -871,23 +871,109 @@ function qaBadges() {
     b.classList.toggle('new', qs.some(function (q) { return ans[q.id] && QA_SEEN[q.id] !== JSON.stringify(ans[q.id]); }) && !(QA_CUR && QA_CUR.thread === t));
   });
 }
+// An answer is full Markdown (headings, nested lists, tables, fenced code), unlike a note, which keeps the small md().
+// Everything goes through h() (in inl and codeHtml) before it becomes HTML.
+var QA_LANG = { typescript: 'js', javascript: 'js', csharp: 'cs', 'c#': 'cs', python: 'py', shell: 'ps', powershell: 'ps', pwsh: 'ps', golang: 'go', rust: 'rs', ruby: 'rb', 'c++': 'c' };
+var QA_LI = /^(\s*)(?:[-*+]|(\d+)[.)])\s+(.*)$/, QA_BLOCK = /^\s*(?:```|#{1,6}\s|>|\||[-*+]\s|\d+[.)]\s|(?:-{3,}|\*{3,})\s*$)/;
+// a `檔名:行號` cite is drawn small and faint, so it does not break up the sentence it supports
+function qaInl(s) { return inl(s).replace(/<code>([^<]*\.\w+:\d+(?:-\d+)?)<\/code>/g, '<code class="cite">$1</code>'); }
+function qaList(items) {
+  var out = '', open = [];
+  items.forEach(function (it) {
+    while (open.length && open[open.length - 1].ind > it.ind) out += '</li></' + open.pop().tag + '>';
+    if (open.length && open[open.length - 1].ind === it.ind) out += '</li><li>';
+    else { // deeper than the open list: a nested one. `start` keeps the number when code or a table split a list
+      var tag = it.n == null ? 'ul' : 'ol'; open.push({ ind: it.ind, tag: tag });
+      out += '<' + tag + (it.n > 1 ? ' start="' + it.n + '"' : '') + '><li>';
+    }
+    out += it.text.map(qaInl).join('<br>');
+  });
+  while (open.length) out += '</li></' + open.pop().tag + '>';
+  return out;
+}
+function qaCells(l) { return l.trim().replace(/^\||\|$/g, '').split('|').map(function (c) { return qaInl(c.trim()); }); }
+function qaMd(t) {
+  var L = String(t || '').replace(/\r/g, '').split('\n'), out = [], i = 0, m;
+  while (i < L.length) {
+    var l = L[i];
+    if (!l.trim()) { i++; continue; }
+    if ((m = /^\s*```\s*([\w#+-]*)/.exec(l))) {
+      var code = [], name = m[1].toLowerCase(), lang = EXT[name] || QA_LANG[name] || (RULES[name] ? name : null);
+      for (i++; i < L.length && !/^\s*```\s*$/.test(L[i]); i++) code.push(L[i]);
+      i++;
+      out.push('<div class="qcode">' + (name ? '<div class="ql">' + h(name) + '</div>' : '') + '<pre><code>' + code.map(function (c) { return codeHtml(c, lang); }).join('\n') + '</code></pre></div>');
+    } else if ((m = /^\s*(#{1,6})\s+(.*)$/.exec(l))) {
+      var lv = Math.min(m[1].length, 3) + 2; i++;
+      out.push('<h' + lv + '>' + qaInl(m[2].replace(/\s+#+\s*$/, '')) + '</h' + lv + '>');
+    } else if (/^\s*(?:-{3,}|\*{3,})\s*$/.test(l)) { i++; out.push('<hr>'); }
+    else if (/^\s*\|.*\|\s*$/.test(l) && /^\s*\|?\s*:?-+[\s:|-]*$/.test(L[i + 1] || '')) {
+      var head = qaCells(l), rows = [];
+      for (i += 2; i < L.length && /^\s*\|/.test(L[i]); i++) rows.push(qaCells(L[i]));
+      out.push('<div class="qtbl"><table><thead><tr>' + head.map(function (c) { return '<th>' + c + '</th>'; }).join('') + '</tr></thead><tbody>'
+        + rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>');
+    } else if (/^\s*>/.test(l)) {
+      var quote = [];
+      for (; i < L.length && /^\s*>/.test(L[i]); i++) quote.push(L[i].replace(/^\s*>\s?/, ''));
+      out.push('<blockquote>' + qaMd(quote.join('\n')) + '</blockquote>');
+    } else if (QA_LI.test(l)) {
+      var items = [];
+      for (; i < L.length; i++) {
+        if ((m = QA_LI.exec(L[i]))) items.push({ ind: m[1].length, n: m[2] == null ? null : +m[2], text: [m[3]] });
+        else if (/^\s{2,}\S/.test(L[i]) && !QA_BLOCK.test(L[i])) items[items.length - 1].text.push(L[i].trim()); // an item's own next line
+        else if (!L[i].trim() && QA_LI.test(L[i + 1] || '')) continue; // a blank line between two items
+        else break;
+      }
+      out.push(qaList(items));
+    } else {
+      var para = [l];
+      for (i++; i < L.length && L[i].trim() && !QA_BLOCK.test(L[i]); i++) para.push(L[i]);
+      out.push('<p>' + para.map(qaInl).join('<br>') + '</p>');
+    }
+  }
+  return '<div class="qmd">' + out.join('') + '</div>';
+}
+// Two sizes of one window: 完整 (centred, dimmed page behind, for reading a long answer) and 小視窗 (bottom-right,
+// the code stays visible). The choice is a shared setting (dg.qafull); the thread, the draft and a running answer stay.
+var QA_FULL = lsGet('dg.qafull', '') !== 'off';
+var QA_IC = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="';
+var QA_IC_MAX = QA_IC + 'M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg>';
+var QA_IC_MIN = QA_IC + 'M13.5 6.5h-4v-4M9.5 6.5 14 2M2.5 9.5h4v4M6.5 9.5 2 14"/></svg>';
+function qaSize() {
+  var p = qaPanel(), b = p.querySelector('.qsize'), log = p.querySelector('.qlog');
+  var room = log.scrollHeight - log.clientHeight, at = room > 0 ? log.scrollTop / room : 1; // same reading spot after the reflow
+  p.classList.toggle('full', QA_FULL); p.setAttribute('aria-modal', String(QA_FULL));
+  document.getElementById('qmask').hidden = p.hidden || !QA_FULL;
+  b.innerHTML = QA_FULL ? QA_IC_MIN : QA_IC_MAX;
+  b.title = QA_FULL ? '縮成右下角小視窗' : '放大成完整對話'; b.setAttribute('aria-label', b.title);
+  log.scrollTop = at * (log.scrollHeight - log.clientHeight);
+}
+function qaGrow(ta) { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, 200) + 'px'; }
 function qaPanel() {
   var p = document.getElementById('qchat'); if (p) return p;
-  document.body.insertAdjacentHTML('beforeend', '<section class="qchat" id="qchat" role="dialog" aria-label="問答" hidden><header><div class="qt"><b></b><span></span></div><button type="button" class="qclose" aria-label="關閉" title="關閉（Esc）">✕</button></header><div class="qlog" aria-live="polite"></div><footer><textarea rows="2" aria-label="你的問題" placeholder="問這裡的問題… Enter 送出、Shift+Enter 換行"></textarea><button type="button" class="qsend" title="送出（Enter）">送出</button></footer><div class="qhint"></div></section>');
+  document.body.insertAdjacentHTML('beforeend', '<div class="qmask" id="qmask" hidden></div><section class="qchat" id="qchat" role="dialog" aria-label="問答" hidden><header><div class="qt"><b></b><span></span></div><button type="button" class="qsize"></button><button type="button" class="qclose" aria-label="關閉" title="關閉（Esc）">✕</button></header><div class="qlog" aria-live="polite"></div><footer><div class="qbox"><textarea rows="1" aria-label="你的問題" placeholder="問這裡的問題… Enter 送出、Shift+Enter 換行"></textarea><button type="button" class="qsend" title="送出（Enter）">送出</button></div><div class="qhint"></div></footer></section>');
   p = document.getElementById('qchat');
   var ta = p.querySelector('textarea');
   p.querySelector('.qclose').addEventListener('click', qaClose);
+  document.getElementById('qmask').addEventListener('click', qaClose);
+  p.querySelector('.qsize').addEventListener('click', function () { QA_FULL = !QA_FULL; lsSet('dg.qafull', QA_FULL ? '' : 'off'); qaSize(); ta.focus(); });
   p.querySelector('.qsend').addEventListener('click', qaSend);
   p.querySelector('.qlog').addEventListener('click', function (e) {
     var retry = e.target.closest('.qretry');
     if (retry && !retry.disabled) qaRetry(retry.dataset.id);
   });
+  ta.addEventListener('input', function () { qaGrow(ta); });
   ta.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); qaSend(); }
-    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); qaClose(); }
   });
   return p;
 }
+// Esc closes the window: always in 完整 (it covers the page), in 小視窗 only when the focus is inside it.
+// Capture phase, so the side window and the settings panel behind it do not close on the same key.
+document.addEventListener('keydown', function (e) {
+  var p = document.getElementById('qchat');
+  if (e.key !== 'Escape' || e.isComposing || !p || p.hidden || !(QA_FULL || p.contains(e.target))) return;
+  e.preventDefault(); e.stopImmediatePropagation(); qaClose();
+}, true);
 function qaReply(id, a) {
   var progress = QA.progress && QA.progress[id], auto = QA.mode === 'serve', version = JSON.stringify(a);
   var active = typeof progress === 'string' || (a && QA_RETRYING.get(id) === version);
@@ -900,7 +986,7 @@ function qaReply(id, a) {
   var failed = a.status === 'error', cli = ({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' })[a.cli] || a.cli;
   var agentName = a.agent || (a.cli === 'opencode' ? 'code-mentor-qa' : '');
   var meta = [cli, agentName, a.ms > 0 ? (a.ms / 1000).toFixed(2) + ' 秒' : ''].filter(Boolean);
-  var body = failed ? '<div class="qwarn">回答失敗：' + h(a.answer) + '</div>' : md(a.answer);
+  var body = failed ? '<div class="qwarn">回答失敗：' + h(a.answer) + '</div>' : qaMd(a.answer);
   if (a.badCites && a.badCites.length) body += '<div class="qwarn">引用對不上：' + h(a.badCites.join('、')) + '</div>';
   if (meta.length) body += '<small>' + h(meta.join(' · ')) + '</small>';
   if (failed && auto && !qaBlocked()) body += '<button type="button" class="qretry" data-id="' + h(id) + '">重試</button>';
@@ -925,10 +1011,14 @@ function qaOpen(btn) {
   var p = qaPanel(), log = p.querySelector('.qlog');
   p.querySelector('.qt b').textContent = QA_CUR.title; p.querySelector('.qt span').textContent = QA_CUR.sub;
   log.dataset.h = ''; log.dataset.once = '';
-  p.hidden = false; qaRender();
-  var ta = p.querySelector('textarea'); ta.value = ''; ta.focus();
+  p.hidden = false; qaRender(); qaSize();
+  var ta = p.querySelector('textarea'); ta.value = ''; qaGrow(ta); ta.focus();
 }
-function qaClose() { var p = document.getElementById('qchat'); if (p) p.hidden = true; QA_CUR = null; if (QA) qaBadges(); }
+function qaClose() {
+  var p = document.getElementById('qchat');
+  if (p) { p.hidden = true; document.getElementById('qmask').hidden = true; }
+  QA_CUR = null; if (QA) qaBadges();
+}
 async function qaPost(url, body) {
   var r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (!r.ok) throw new Error(r.statusText);
@@ -941,7 +1031,7 @@ async function qaSend() {
   QA_SENDING.add(c.thread); c.sendFailed = false; qaRender();
   try {
     await qaPost('/api/ask', { thread: c.thread, title: c.title, station: c.station, path: c.path, side: c.side, line: c.line, to: c.to, note: c.note, question: question });
-    if (QA_CUR === c && ta.value === draft) ta.value = '';
+    if (QA_CUR === c && ta.value === draft) { ta.value = ''; qaGrow(ta); }
     qaRefresh();
   } catch (_) { c.sendFailed = true; }
   finally { QA_SENDING.delete(c.thread); qaRender(); }
