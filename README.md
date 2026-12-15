@@ -320,20 +320,28 @@ code-mentor build            # 5. 在工作資料夾產生 index.html 和 guide.
 
 ### 即時預覽（serve）
 
+用 skill 製作導讀時，第 3.5 步仍開草稿 HTML。中途不自動開頁面。第 8 步正式建置成功後，skill 會用目前的 CLI 開啟本機報告網址，並附上離線檔路徑。若服務啟動失敗，就改開 `index.html`。離線檔可直接閱讀，但沒有即時更新和頁內問答。
+
+想邊寫邊看，也可以自己在終端機啟動：
+
 ```bash
-code-mentor serve            # 開 http://127.0.0.1:4173/，guide.json 存檔就自動重建並重新整理
-code-mentor serve --dir .code-mentor/output/docs/<資料夾>   # 指定看哪一份
+code-mentor serve
+code-mentor serve --dir ".code-mentor/output/docs/<資料夾>" --cli opencode --idle 1800
 code-mentor serve --port 5000
+code-mentor serve --answer off
 ```
 
-- 一個 serve 只服務一份報告：有 `--dir` 就是那一份，沒有就是啟動當下最近一次 `collect` 的那一份。同時看兩份就開兩個 serve（port 會自動錯開）。
-- 不需要自動更新時，直接打開 `index.html` 就好，功能完全一樣。
+- 開啟終端機印出的網址。`serve` 只聽 `127.0.0.1`，預設從 4173 往後找可用的連接埠；指定 `--port` 則不換。每個服務固定監看 `--dir` 指定的報告，省略時採用啟動當下最近一次 `collect` 的資料夾。重用前要確認 `GET /api/qa` 回傳的 `workDir` 是同一份報告的絕對路徑，不能只看連接埠。
+- `guide.json` 或 `stations/` 站檔存檔後，預覽會用 `--draft --force` 重建，重新整理後保留閱讀位置。檢查結果印在終端機；格式錯誤時頁面顯示紅色錯誤列，保留上次成功的版本。正式交付仍須通過 `check` 並執行正式 `build`。
+- 手動啟動可按 Ctrl+C 停止。skill 會帶 `--idle 1800`：連續 30 分鐘沒有頁面維持即時更新連線（SSE）才自動結束。開著頁面不操作不算離線。
 
-- 寫導讀時開著它，AI 每寫一段你就能看到，不用一直重跑 `build`。重新整理後停在原本位置。
-- 一律以草稿加 `--force` 重建，check 的錯誤和警告印在終端機，不擋預覽，還沒寫的站會在頂端標「草稿」；正式交付前仍要跑 `check`。
-- `guide.json` 存到一半格式壞掉時，頁面頂端顯示紅色錯誤列，繼續顯示上一次成功的版本。
-- 只監看啟動當下那個工作資料夾的 `guide.json`。之後在別的分支 `collect` 不會影響它；要看新分支就重開 `serve`。
-- 只聽 `127.0.0.1`，區網其他電腦看不到。port 4173 被占用時自動往後找；用 `--port` 指定則不換。Ctrl+C 停止。
+#### 頁內問答
+
+每站、每個檔案、每則說明各有獨立的對話（session）。在同一位置可接著追問、查看進度，失敗時可重試。看到引用警示時，請對照原始碼確認答案。頁面開關 `dg.qa` 只隱藏問答介面，不會停止服務或關閉自動答題。
+
+`serve` 預設收到問題才呼叫 AI，不需要主對話執行 `qa wait`。手動啟動預設用 `--cli auto`，依序找 `opencode`、`claude`、`codex`，也可用 `--cli` 指定其中一個。OpenCode 需要新的 `code-mentor-qa` agent；缺少時請執行 `code-mentor setup --target opencode`，再重開 OpenCode。
+
+**提問前請確認資料可傳給模型服務。** 答題只讀，不會修改程式碼或報告，但問題及相關程式碼片段可能傳給模型服務並產生費用。若不想自動呼叫模型，請手動用 `--answer off` 啟動；只有在這個模式下明確要求人工接手，才使用 `qa wait`／`qa answer`。
 
 `check` 遇到下面這些情況會報錯：
 - 有改過的檔案或 hunk 沒被任何一站講到。要略過的話，必須在 `files` 寫明原因。

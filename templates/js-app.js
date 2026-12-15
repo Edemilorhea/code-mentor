@@ -833,35 +833,42 @@ document.addEventListener('change', function (e) { var k = e.target.dataset && e
 // server to send to, so no question UI is drawn at all and 看不懂 (copy and paste back) is the only way to ask. ----
 // A 問答 button on every station heading and every note opens a floating chat window for that spot. Each spot is one
 // conversation (thread): follow-up questions go to the same thread, so the AI reads them with the earlier ones.
-var QA = null, QA_SIG = '', QA_CUR = null, QA_SEEN = {};
-function qaOn() { return !!QA; }
+var QA = null, QA_SEQ = 0, QA_CUR = null, QA_SEEN = Object.create(null);
+var QA_SENDING = new Set(), QA_RETRYING = new Map();
+function qaOn() { return !!QA && QA_EN; }
+function qaBlocked() { return QA.mode === 'serve' && !!QA.error; }
 function qaStation(el) { var c = el.closest('.card'); return c && /^s-/.test(c.id) ? c.id.slice(2) : ''; }
 function qaHash(s) { var x = 5381; for (var i = 0; i < s.length; i++) x = ((x << 5) + x + s.charCodeAt(i)) | 0; return (x >>> 0).toString(36); }
-function qaAnswers() { var a = {}; QA.answers.forEach(function (x) { a[x.id] = x; }); return a; }
+function qaThread(key) {
+  return key.length <= 300 ? key : key.slice(0, 2) + qaHash(key) + ':' + qaHash(key.split('').reverse().join(''));
+}
+function qaAnswers() { var a = Object.create(null); QA.answers.forEach(function (x) { a[x.id] = x; }); return a; }
 function qaOf(thread) { return QA.questions.filter(function (q) { return q.thread === thread; }); }
 // the context a 問答 button stands for: a station heading, or one note (its file, lines and text)
 function qaCtxOf(btn) {
   var st = qaStation(btn), card = btn.closest('.card'), nb = btn.closest('.nb');
   var stTitle = card ? ((card.querySelector('.prose>h3 .num') || {}).textContent || '') + ' ' + (VW_ST[st] ? VW_ST[st].title || st : '') : '';
   var b = btn.closest('.blk'), path = b ? byId[b.dataset.file].path : '';
-  if (!b) return { thread: 's:' + st, station: st, title: '站 ' + stTitle.trim(), sub: '整站的問題' };
+  if (!b) return { thread: qaThread('s:' + st), station: st, title: '站 ' + stTitle.trim(), sub: '整站的問題' };
   // the whole file, as this station (or the 依檔案 tab) shows it
-  if (!nb) return { thread: 'f:' + st + ':' + path, station: st, path: path, title: path.slice(path.lastIndexOf('/') + 1), sub: (stTitle.trim() ? '站 ' + stTitle.trim() + '　' : '') + '整個檔案的問題：' + path };
+  if (!nb) return { thread: qaThread('f:' + st + ':' + path), station: st, path: path, title: path.slice(path.lastIndexOf('/') + 1), sub: (stTitle.trim() ? '站 ' + stTitle.trim() + '　' : '') + '整個檔案的問題' };
   var txt = nb.cloneNode(true); Array.prototype.forEach.call(txt.querySelectorAll('.nk,.xref'), function (x) { x.remove(); });
   var note = txt.textContent.replace(/\s+/g, ' ').trim(), line = +btn.dataset.l || null, to = +btn.dataset.to || null, side = btn.dataset.s;
   var rng = line ? (side === 'old' ? '舊 ' : '') + 'L' + line + (to && to > line ? '–' + to : '') : '';
-  return { thread: 'n:' + st + ':' + path + ':' + qaHash(rng + note), station: st, path: path, side: side, line: line, to: to, note: note.slice(0, 1000),
+  return { thread: qaThread('n:' + st + ':' + path + ':' + qaHash(rng + note)), station: st, path: path, side: side, line: line, to: to, note: note.slice(0, 1000),
     title: path.slice(path.lastIndexOf('/') + 1) + (rng ? ' ' + rng : ''), sub: (stTitle.trim() ? '站 ' + stTitle.trim() + '　' : '') + note.slice(0, 60) + (note.length > 60 ? '…' : '') };
 }
 function qaBtn(kind) { return '<button type="button" class="qbtn" data-qa="' + kind + '" title="在浮動視窗裡問 AI ' + (kind === 'f' ? '這個檔案' : '這一站') + '的問題，回答也顯示在視窗裡"><span class="qi" aria-hidden="true"></span><span class="qw">問答</span><span class="qc"></span></button>'; }
 // each 問答 button shows how many questions its spot has, and a dot when an answer came in while the window was closed
 function qaBadges() {
+  if (!qaOn()) return;
   var ans = qaAnswers();
   Array.prototype.forEach.call(document.querySelectorAll('.qbtn'), function (b) {
     var t = b._t || (b._t = qaCtxOf(b).thread), qs = qaOf(t), c = b.querySelector('.qc');
-    c.textContent = qs.length ? String(qs.length) : '';
+    var count = qs.length ? String(qs.length) : '';
+    if (c.textContent !== count) c.textContent = count;
     b.classList.toggle('has', !!qs.length);
-    b.classList.toggle('new', qs.some(function (q) { return ans[q.id] && !QA_SEEN[q.id]; }) && !(QA_CUR && QA_CUR.thread === t));
+    b.classList.toggle('new', qs.some(function (q) { return ans[q.id] && QA_SEEN[q.id] !== JSON.stringify(ans[q.id]); }) && !(QA_CUR && QA_CUR.thread === t));
   });
 }
 function qaPanel() {
@@ -871,22 +878,46 @@ function qaPanel() {
   var ta = p.querySelector('textarea');
   p.querySelector('.qclose').addEventListener('click', qaClose);
   p.querySelector('.qsend').addEventListener('click', qaSend);
+  p.querySelector('.qlog').addEventListener('click', function (e) {
+    var retry = e.target.closest('.qretry');
+    if (retry && !retry.disabled) qaRetry(retry.dataset.id);
+  });
   ta.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); qaSend(); }
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); qaClose(); }
   });
   return p;
 }
+function qaReply(id, a) {
+  var progress = QA.progress && QA.progress[id], auto = QA.mode === 'serve', version = JSON.stringify(a);
+  var active = typeof progress === 'string' || (a && QA_RETRYING.get(id) === version);
+  if (active || !a) {
+    var wait = active ? '正在回答…' : auto ? '已排隊，等待背景回答…'
+      : QA.listening ? '等待 AI 回答…' : '已排隊：AI 開始聽之後會回答';
+    return '<div class="qm ai wait">' + wait + (progress ? '<div>' + h(progress) + '</div>' : '') + '</div>';
+  }
+  QA_SEEN[id] = version;
+  var failed = a.status === 'error', cli = ({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' })[a.cli] || a.cli;
+  var agentName = a.agent || (a.cli === 'opencode' ? 'code-mentor-qa' : '');
+  var meta = [cli, agentName, a.ms > 0 ? (a.ms / 1000).toFixed(2) + ' 秒' : ''].filter(Boolean);
+  var body = failed ? '<div class="qwarn">回答失敗：' + h(a.answer) + '</div>' : md(a.answer);
+  if (a.badCites && a.badCites.length) body += '<div class="qwarn">引用對不上：' + h(a.badCites.join('、')) + '</div>';
+  if (meta.length) body += '<small>' + h(meta.join(' · ')) + '</small>';
+  if (failed && auto && !qaBlocked()) body += '<button type="button" class="qretry" data-id="' + h(id) + '">重試</button>';
+  return '<div class="qm ai">' + body + '</div>';
+}
 function qaRender() {
-  if (!QA_CUR) return;
+  if (!QA_CUR) return qaBadges();
   var p = qaPanel(), log = p.querySelector('.qlog'), ans = qaAnswers(), qs = qaOf(QA_CUR.thread);
   var html = qs.length ? qs.map(function (q) {
-    if (ans[q.id]) QA_SEEN[q.id] = 1;
     return '<div class="qm me">' + h(q.question).replace(/\n/g, '<br>') + '</div>'
-      + (ans[q.id] ? '<div class="qm ai">' + md(ans[q.id].answer) + '</div>' : '<div class="qm ai wait">' + (QA.listening ? '等待 AI 回答…' : '已排隊：AI 開始聽之後會回答') + '</div>');
+      + qaReply(q.id, ans[q.id]);
   }).join('') : '<p class="qempty">還沒有問題。問完會留在這裡，之後再打開這個「問答」可以接著問。</p>';
   if (log.dataset.h !== html) { var end = log.scrollTop + log.clientHeight >= log.scrollHeight - 8; log.innerHTML = html; log.dataset.h = html; if (end || !log.dataset.once) { log.scrollTop = log.scrollHeight; log.dataset.once = '1'; } }
-  p.querySelector('.qhint').textContent = QA.listening ? '' : 'AI 沒在聽：問題會先排隊。請在對話裡請 AI「開始聽頁面問題」。';
+  var sending = QA_SENDING.has(QA_CUR.thread), send = p.querySelector('.qsend');
+  send.disabled = sending || qaBlocked();
+  send.textContent = sending ? '送出中' : QA_CUR.sendFailed ? '重送' : '送出';
+  p.querySelector('.qhint').textContent = QA.error || QA_CUR.retryError || (QA.mode === 'serve' || QA.listening ? '' : 'AI 沒在聽：問題會先排隊。請在對話裡請 AI「開始聽頁面問題」。');
   qaBadges();
 }
 function qaOpen(btn) {
@@ -898,25 +929,45 @@ function qaOpen(btn) {
   var ta = p.querySelector('textarea'); ta.value = ''; ta.focus();
 }
 function qaClose() { var p = document.getElementById('qchat'); if (p) p.hidden = true; QA_CUR = null; if (QA) qaBadges(); }
-function qaSend() {
-  var p = qaPanel(), ta = p.querySelector('textarea'), btn = p.querySelector('.qsend'), question = ta.value.trim();
-  if (!question || !QA_CUR) return;
-  var c = QA_CUR; btn.disabled = true;
-  fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ thread: c.thread, title: c.title, station: c.station, path: c.path, side: c.side, line: c.line, to: c.to, note: c.note, question: question }) })
-    .then(function (r) { if (!r.ok) throw 0; ta.value = ''; btn.disabled = false; btn.textContent = '送出'; qaPoll(); })
-    .catch(function () { btn.disabled = false; btn.textContent = '重送'; });
+async function qaPost(url, body) {
+  var r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(r.statusText);
+}
+async function qaSend() {
+  var c = QA_CUR;
+  if (!qaOn() || !c || qaBlocked() || QA_SENDING.has(c.thread)) return;
+  var ta = qaPanel().querySelector('textarea'), draft = ta.value, question = draft.trim();
+  if (!question) return;
+  QA_SENDING.add(c.thread); c.sendFailed = false; qaRender();
+  try {
+    await qaPost('/api/ask', { thread: c.thread, title: c.title, station: c.station, path: c.path, side: c.side, line: c.line, to: c.to, note: c.note, question: question });
+    if (QA_CUR === c && ta.value === draft) ta.value = '';
+    qaRefresh();
+  } catch (_) { c.sendFailed = true; }
+  finally { QA_SENDING.delete(c.thread); qaRender(); }
+}
+async function qaRetry(id) {
+  var c = QA_CUR;
+  if (!qaOn() || !c || QA.mode !== 'serve' || qaBlocked() || QA_RETRYING.has(id)) return;
+  QA_RETRYING.set(id, JSON.stringify(qaAnswers()[id])); c.retryError = ''; qaRender();
+  try {
+    await qaPost('/api/retry', { id: id });
+    await qaRefresh();
+  } catch (_) { c.retryError = '重試未送出，請再試一次。'; }
+  finally { QA_RETRYING.delete(id); qaRender(); }
 }
 // 問答 is on by default when served; the status pill is also the on/off switch (dg.qa, shared by every report).
 // Off hides every 問答 button and the window; questions already asked stay in qa/ and come back when switched on.
 var QA_EN = lsGet('dg.qa', '') !== 'off';
 function qaPill() {
   var p = document.getElementById('qap'); if (!p) { document.getElementById('dset').insertAdjacentHTML('afterbegin', '<button type="button" class="qap" id="qap" aria-pressed="true"></button>'); p = document.getElementById('qap'); }
-  var st = !QA_EN ? 'off' : QA.listening ? 'on' : 'idle';
+  var auto = QA.mode === 'serve';
+  var st = !QA_EN ? 'off' : (auto ? !qaBlocked() : QA.listening) ? 'on' : 'idle';
   p.className = 'qap ' + st; p.setAttribute('aria-pressed', String(QA_EN));
   // short text: the band is as narrow as the sidebar, and folded (set-min) it shows only the dot
-  p.innerHTML = '<span class="qd" aria-hidden="true"></span><span class="lbl">' + (st === 'off' ? '問答關' : st === 'on' ? 'AI 在聽' : 'AI 沒在聽') + '</span>';
+  p.innerHTML = '<span class="qd" aria-hidden="true"></span><span class="lbl">' + (st === 'off' ? '問答關' : auto ? (QA.error ? 'AI 不可用' : '背景答題') : st === 'on' ? 'AI 在聽' : 'AI 沒在聽') + '</span>';
   p.title = (st === 'off' ? '問答已關閉。點一下打開。'
-    : (st === 'on' ? '問答：AI 在聽。' : '問答：AI 沒在聽，問題會先排隊；請在對話裡請 AI 開始聽（code-mentor qa wait）。')
+    : (QA.error || (auto ? '問答：AI 會在背景回答。' : st === 'on' ? '問答：AI 在聽。' : '問答：AI 沒在聽，問題會先排隊；請在對話裡請 AI 開始聽（code-mentor qa wait）。'))
       + '\n發問：點站標題、檔案標題或說明右上角的「問答」，在浮動視窗裡問。\n點一下關閉問答。');
   p.setAttribute('aria-label', p.title);
   document.documentElement.classList.toggle('qa-on', QA_EN);
@@ -927,11 +978,11 @@ document.addEventListener('click', function (e) {
   if (!QA_EN) qaClose();
   qaPill(); if (QA_EN) qaBadges();
 });
-function qaPoll() {
-  fetch('/api/qa', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (s) {
-    var first = !QA; QA = s; qaPill();
-    var sig = JSON.stringify([s.questions.length, s.answers.length, s.listening]);
-    if (first || sig !== QA_SIG) { QA_SIG = sig; qaRender(); qaBadges(); }
+function qaRefresh() {
+  var seq = ++QA_SEQ;
+  return fetch('/api/qa', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (s) {
+    if (seq !== QA_SEQ) return;
+    QA = s; qaPill(); qaRender();
   }, function () { /* serve stopped: keep what is shown */ });
 }
 document.addEventListener('click', function (e) {
@@ -942,8 +993,12 @@ document.addEventListener('click', function (e) {
 }, true);
 if (/^https?:$/.test(location.protocol)) {
   // station cards and note rows are drawn per tab and per block: give the new ones their counts
-  new MutationObserver(function () { if (QA && !qaBadges._t) qaBadges._t = setTimeout(function () { qaBadges._t = 0; qaBadges(); }, 50); }).observe(document.getElementById('main'), { childList: true, subtree: true });
-  qaPoll(); setInterval(qaPoll, 3000);
+  new MutationObserver(function (changes) {
+    if (!qaOn() || qaBadges._t || changes.every(function (m) { return m.target.matches('.qc'); })) return;
+    qaBadges._t = setTimeout(function () { qaBadges._t = 0; qaBadges(); }, 50);
+  }).observe(document.getElementById('main'), { childList: true, subtree: true });
+  window.addEventListener('cm-qa', qaRefresh);
+  qaRefresh();
 }
 function viewFiles() {
   var c = document.createDocumentFragment(), toc = '';

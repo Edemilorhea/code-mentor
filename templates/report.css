@@ -277,7 +277,7 @@ details.commits{font-size:var(--fs-sm);margin:8px 0;color:var(--muted)}
 .qchat{position:fixed;right:24px;bottom:84px;z-index:60;width:min(420px,calc(100vw - 32px));height:min(560px,calc(100vh - 140px));display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line-strong);border-radius:12px;box-shadow:0 16px 48px rgba(0,0,0,.45);font:400 calc(14px*var(--ui))/1.55 var(--font-sans);color:var(--fg)}
 .qchat[hidden]{display:none}
 .qchat header{display:flex;align-items:flex-start;gap:8px;padding:12px 12px 10px 16px;border-bottom:1px solid var(--line)}
-.qchat .qt{flex:1;min-width:0}.qchat .qt b{display:block;overflow-wrap:anywhere}
+.qchat .qt{flex:1;min-width:0;max-height:12vh;overflow-y:auto}.qchat .qt b{display:block;overflow-wrap:anywhere}
 .qchat .qt span{display:block;color:var(--muted);font-size:calc(12px*var(--ui));overflow-wrap:anywhere}
 .qchat .qclose{appearance:none;border:0;background:none;color:var(--muted);font-size:16px;width:28px;height:28px;border-radius:6px;cursor:pointer}
 .qchat .qclose:hover{background:var(--sunken);color:var(--fg)}
@@ -286,6 +286,10 @@ details.commits{font-size:var(--fs-sm);margin:8px 0;color:var(--muted)}
 .qchat .qm.me{align-self:flex-end;background:var(--accent-fill);color:var(--on-accent);border-bottom-right-radius:4px}
 .qchat .qm.ai{align-self:flex-start;background:var(--sunken);border:1px solid var(--line);border-bottom-left-radius:4px}
 .qchat .qm.ai.wait{color:var(--muted);font-style:italic;border-style:dashed;background:none}
+.qchat .qm.ai.wait div,.qchat .qm.ai small{display:block;margin-top:4px;color:var(--muted);font:400 calc(12px*var(--ui))/1.5 var(--font-sans)}
+.qchat .qwarn{color:var(--decide);margin-block:4px}
+.qchat .qretry{appearance:none;margin-top:6px;padding:3px 10px;border-radius:6px;border:1px solid var(--line-strong);background:var(--surface);color:var(--fg);font:inherit;cursor:pointer}
+.qchat .qretry:hover{border-color:var(--accent-fill)}
 .qchat .qempty{color:var(--faint);margin:auto 0;text-align:center;font-size:calc(13px*var(--ui))}
 .qchat footer{display:flex;gap:8px;align-items:flex-end;padding:10px 12px;border-top:1px solid var(--line)}
 .qchat textarea{flex:1;resize:none;max-height:140px;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line-strong);border-radius:8px;padding:7px 9px}
@@ -293,7 +297,7 @@ details.commits{font-size:var(--fs-sm);margin:8px 0;color:var(--muted)}
 .qchat .qsend{appearance:none;border:0;border-radius:8px;padding:8px 14px;background:var(--accent-fill);color:var(--on-accent);font:600 calc(13px*var(--ui))/1 var(--font-sans);cursor:pointer}
 .qchat .qsend:disabled{opacity:.5;cursor:default}
 .qchat .qhint:empty{display:none}
-.qchat .qhint{padding:0 14px 10px;color:var(--decide);font-size:calc(12px*var(--ui))}
+.qchat .qhint{padding:0 14px 10px;color:var(--decide);font-size:calc(12px*var(--ui));overflow-wrap:anywhere;max-height:12vh;overflow-y:auto}
 /* 已看: checkbox at the end of a station heading; the sidebar link gets a tick; progress bar on top of the sidebar */
 .vwk{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--line-strong);border-radius:6px;font:500 calc(12.5px*var(--ui))/1 var(--font-sans);color:var(--muted);cursor:pointer;white-space:nowrap;user-select:none}
 .vwk:hover{color:var(--fg);background:var(--sunken)}

@@ -20,8 +20,9 @@ const USAGE = `code-mentor — 把 git diff 或一個模組的完整程式，轉
                                          （--stations：只列這幾站與它們引用的檔案的訊息；平行寫站的寫手用）
   code-mentor build [--dir <dir>] [--out <dir>] [--draft] [--force]
                                          （--draft：還沒寫的站不算錯誤，報告頂端標「草稿」；給確認功能總覽用）
-  code-mentor serve [--dir <dir>] [--port <n>] [--out <dir>]   （本機預覽，guide.json 存檔就自動更新）
-  code-mentor qa wait [--dir <dir>] [--timeout <秒>]   （頁內問答：等到 serve 頁面有新問題就印出來並結束，預設最多 1800 秒）
+  code-mentor serve [--dir <dir>] [--port <n>] [--out <dir>] [--cli auto|opencode|claude|codex] [--answer off] [--idle <秒>]
+    本機預覽，預設有問題才呼叫 AI（auto 依序找 OpenCode、Claude Code、Codex）。--idle 設定沒有頁面連線多久後停止。
+  code-mentor qa wait [--dir <dir>] [--timeout <秒>]   （serve --answer off 手動問答：收到問題就結束，預設最多 1800 秒）
   code-mentor qa answer --id <問題 id> --file <回答.md> [--dir <dir>]   （把回答送回頁面）
   code-mentor setup [--target opencode,claude,codex | --all] [--project]
                                          （選擇要裝到哪些 AI 工具；不帶參數時會詢問）
@@ -74,6 +75,7 @@ async function main() {
       if (pos[0] === 'path') { console.log(AGENT); break; }
       if (pos[0] !== 'install') throw new Error('用法：code-mentor agent install [--project] | agent path');
       console.log(install('agent', opts.project));
+      console.log(install('qa', opts.project));
       break;
     }
     case 'skill': {

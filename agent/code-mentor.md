@@ -51,4 +51,4 @@ permission:
 
 ## 結束時
 
-回報 HTML 路徑並開啟它。用一行說明哪些內容是推測、哪些沒驗證。
+正式 `build` 成功後，照 skill 第 8 步與 `references/serve.md` 確認同一份報告的服務可重用，否則在背景啟動 `code-mentor serve --dir <collect 回報的資料夾> --cli opencode --idle 1800`。確認就緒後開啟並回報實際網址，附上離線 HTML 路徑；失敗才改開離線檔。由 `serve` 自動答題，主對話不要執行 `qa wait`。用一行說明哪些內容是推測、哪些沒驗證。
