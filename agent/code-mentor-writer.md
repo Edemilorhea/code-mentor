@@ -26,7 +26,7 @@ permission:
 ## 開始
 
 1. 照主 session 的指派訊息做：工作資料夾、你負責的站 id、深度等級、用語表、其他組每站一行的摘要。
-2. 讀 code-mentor skill 資料夾的 `references/writer.md`，**完整照它做**。它會要你再讀 `references/station.md` 和 `references/plan.md` 的「寫法」，各讀一次。
+2. 讀 code-mentor skill 資料夾的 `references/writer.md`，**完整照它做**。它會要你再讀 `references/station.md` 和 `references/writing.md`，各讀一次。
 3. 讀不到 skill 資料夾時，用指派訊息裡貼的 `writer.md` 內容。
 
 ## 不能做的事

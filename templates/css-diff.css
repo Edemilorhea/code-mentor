@@ -1,0 +1,134 @@
+/* [part] css-diff.css: diff blocks, role tags, the side window, no-wrap scrolling, hunks, note rows, syntax colours. Joined into the page style in CSS_PARTS order (lib/build-html.mjs); later parts win a tie. */
+/* diff blocks: one shared width */
+.blk{position:relative;width:var(--diff-width);max-width:none;min-width:640px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--code-bg);overflow:clip}
+.blk>.rz{position:absolute;top:0;right:0;width:8px;height:100%;cursor:ew-resize;z-index:3;touch-action:none}
+.blk>.rz:hover,.blk.rzing>.rz{background:var(--accent-fill);opacity:.5}
+.fh{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 14px 8px 12px;background:var(--sunken);border-bottom:1px solid var(--line);font:400 calc(12.5px*var(--ui))/1.4 var(--font-mono);color:var(--muted);cursor:pointer}
+.fh .p{color:var(--fg);font-weight:500;overflow-wrap:anywhere}
+.scope-hint{padding:6px 12px;border-bottom:1px solid var(--line);color:var(--decide);font:500 calc(12px*var(--ui))/1.5 var(--font-sans)}
+/* file role tag: neon colour per kind (ROLES in js-diff.js) */
+.rt{appearance:none;display:inline-flex;align-items:center;flex:none;padding:2px 8px;border-radius:999px;font:700 calc(11px*var(--ui))/1.3 var(--font-sans);white-space:nowrap;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 55%,transparent);box-shadow:0 0 8px color-mix(in srgb,var(--c) 30%,transparent)}
+button.rt{cursor:pointer}button.rt:hover{background:color-mix(in srgb,var(--c) 26%,transparent)}
+[data-theme=light] .rt{color:color-mix(in srgb,var(--c) 60%,#000);box-shadow:none}.fh .st{color:var(--faint)}
+.fh .add,.keyline .add{color:var(--new);font-weight:600}.fh .del{color:var(--risk);font-weight:600}.fh .sp{flex:1}
+.fh button,.tools select{appearance:none;font:500 calc(12px*var(--ui))/1 var(--font-sans);border:1px solid var(--line-strong);background:var(--surface);color:var(--fg);border-radius:6px;padding:5px 9px;cursor:pointer}
+.fh button:hover{background:var(--sunken)}
+/* one file opened or closed: its header flashes, then fades back to its normal colours */
+@keyframes fh-flash{from{background:color-mix(in srgb,var(--accent-fill) 38%,var(--sunken));box-shadow:inset 4px 0 0 var(--accent-fill)}}
+.fh.flash{animation:fh-flash .6s ease-out}
+@media(prefers-reduced-motion:reduce){.fh.flash{animation:none}}
+/* side window: one file with every note, fixed on the right; the page behind it keeps scrolling */
+.dg-peek{position:fixed;top:0;right:0;bottom:0;z-index:28;width:var(--peek-w,min(48vw,900px));display:flex;flex-direction:column;background:var(--bg);border-left:1px solid var(--line-strong);box-shadow:-8px 0 28px rgba(0,0,0,.35)}
+.dg-peek[hidden]{display:none}
+.dg-peek .ph{display:flex;align-items:center;gap:8px;padding:8px 10px 8px 14px;border-bottom:1px solid var(--line);font:500 calc(12.5px*var(--ui))/1.4 var(--font-mono);color:var(--fg)}
+.dg-peek .ph .nm{flex:1;min-width:0;overflow-wrap:anywhere}
+.dg-peek .px{appearance:none;border:1px solid var(--line-strong);background:var(--surface);color:var(--fg);border-radius:6px;width:30px;height:28px;cursor:pointer}
+.dg-peek .px:hover{background:var(--sunken)}
+/* room to scroll the last lines above the floating toolbar (.dg-tb). A spacer, not padding-bottom:
+   padding would also lift the sticky long-line scrollbar (.sxb, bottom is measured inside the padding) */
+.dg-peek .pc{flex:1;overflow:auto;padding:12px}
+.dg-peek .pc::after{content:"";display:block;height:72px}
+.dg-peek .blk{width:100%;min-width:0}
+.dg-peek .blk>.rz,.dg-peek .pk,.dg-peek .tg{display:none}
+.dg-peek.sbs{width:var(--peek-w,min(80vw,max(640px,var(--diff-width))))}
+/* width: drag the left edge (dg.peekw, double-click resets), or ⤢ for the whole window (dg.peekfull) */
+.dg-peek .prz{position:absolute;top:0;bottom:0;left:-4px;width:8px;z-index:2;cursor:col-resize;touch-action:none}
+.dg-peek .prz:hover,.dg-peek .prz.on{background:linear-gradient(90deg,transparent 3px,var(--accent-fill) 3px,var(--accent-fill) 5px,transparent 5px)}
+.dg-peek.full,.dg-peek.full.sbs{width:100vw}
+.dg-peek.full .prz{display:none}
+@media(max-width:1100px){.dg-peek,.dg-peek.sbs{width:100vw}.dg-peek .prz,.dg-peek .pw{display:none}}
+.flag{font:600 calc(11px*var(--ui))/1.25 var(--font-mono);border:1px solid color-mix(in srgb,var(--decide) 40%,transparent);color:var(--decide);background:var(--decide-soft);border-radius:999px;padding:2px 8px}
+.fpur{padding:10px 16px;background:var(--sunken);border-bottom:1px solid var(--line);font-size:var(--fs-sm);color:var(--fg);line-height:1.6}
+.explain{padding:12px 16px;background:var(--decide-soft);border-bottom:1px solid var(--line);font-size:var(--fs-sm);color:var(--fg)}
+.schema{padding:12px 16px;border-bottom:1px solid var(--line);font-size:calc(13px*var(--ui))}
+table.df{border-collapse:collapse;width:100%;table-layout:fixed;font:400 var(--fs-code,14px)/1.62 var(--font-mono);font-variant-ligatures:none}
+table.df td{padding:0 8px;vertical-align:top;white-space:pre;overflow:hidden}
+/* no wrap: code cells clip and their text (.sx) shifts by its column's scrollbar (.sxb, sxFit in js-diff.js); notes do not move */
+table.df .sx{display:inline-block;vertical-align:top}
+.blk:not(.wrapall) td.code:not(.wrap)>.sx,.blk:not(.wrapall) td.m[data-o]:not(.wrap)>.sx{transform:translateX(var(--sxl,0px))}
+.blk:not(.wrapall) td.m[data-n]:not(.wrap)>.sx{transform:translateX(var(--sxr,0px))}
+.sxb{position:sticky;bottom:0;height:14px;z-index:3;pointer-events:none}
+.sxb>div{position:absolute;top:0;height:14px;overflow-x:auto;overflow-y:hidden;pointer-events:auto;scrollbar-width:thin;background:color-mix(in srgb,var(--code-bg) 80%,transparent)}
+.sxb i{display:block;height:1px}
+/* quiet until needed: a faint line hints that long lines continue to the right; hovering the code (or the bar, or dragging it)
+   brings back the full scrollbar. Touch screens have no hover, so they always get the full bar */
+@media(hover:hover){.sxb>div{opacity:.3;background:transparent;transition:opacity .15s,background-color .15s}
+.blk:hover .sxb>div,.sxb>div:hover,.sxb>div:active,.sxb>div:focus{opacity:1;background:color-mix(in srgb,var(--code-bg) 80%,transparent)}}
+table.df td.w,table.df td.wrap,.blk.wrapall table.df tr:not(.gap)>td:not(.nt){white-space:pre-wrap;overflow-wrap:anywhere}
+table.df td.no{width:52px;text-align:right;color:var(--faint);user-select:none;border-right:1px solid var(--line);padding:0 8px}
+table.df td.sg{width:20px;text-align:center;color:var(--faint);user-select:none;padding:0}
+.mod table.df.inline td.no:first-child{padding:0;border:0;font-size:0;overflow:hidden}
+.mod .blk .tg,.mod tr.h .hh{display:none}
+table.df .a td{background:var(--add-bg)}table.df .a td.no{background:var(--add-gut);color:var(--new)}
+table.df .d td{background:var(--del-bg)}table.df .d td.no{background:var(--del-gut);color:var(--risk)}
+table.df td.a{background:var(--add-bg)}table.df td.a.no{background:var(--add-gut);color:var(--new)}
+table.df td.d{background:var(--del-bg)}table.df td.d.no{background:var(--del-gut);color:var(--risk)}
+table.df td.e{background:var(--sunken)}
+table.df td.mid{border-left:1px solid var(--line)}
+table.sbs td.m{width:calc((100% - 2*72px) * var(--split-n,.5))}
+table.sbs td.m+td.no{border-left:1px solid var(--line)}
+table.df tr.h td{background:var(--hunk-bg);color:var(--muted);padding:4px 12px;white-space:pre-wrap}
+table.df tr.h .hunk-toggle{appearance:none;display:block;width:100%;padding:0;border:0;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer;white-space:normal}
+table.df tr.h .hunk-toggle:hover .hi{color:var(--accent)}
+/* the selected bar (tr.h.selected) already marks the hunk; the page-wide focus ring would box the whole row */
+table.df tr.h .hunk-toggle:focus-visible{outline:none}
+table.df tr.h .hunk-toggle:focus-visible .hi{text-decoration:underline;text-underline-offset:3px}
+/* x acts on the selected hunk; keep its header clear of the sticky tab bar and the floating toolbar */
+table.df tr.h .hunk-toggle{scroll-margin:72px 0 88px}
+table.df tr.h.selected td{box-shadow:inset 3px 0 0 var(--accent)}
+.blk>.fh{scroll-margin-top:72px}
+.blk>.fh:focus{outline:none}
+table.df tr.h .hunk-caret{display:inline-block;width:1.3em;color:var(--accent)}
+table.df tr.h .hi{font-weight:600;color:var(--fg);margin-right:12px}
+table.df tr.h .outside{color:var(--decide);margin-right:12px}
+table.df tr.h .hh{color:var(--faint)}
+table.df tr.gap td{background:var(--sunken);color:var(--muted);text-align:center;padding:2px;font:500 calc(12px*var(--ui))/1.6 var(--font-sans);white-space:normal}
+table.df tr.gap button{appearance:none;border:0;background:transparent;color:var(--accent);cursor:pointer;font:inherit;padding:0 10px}
+table.df tr.gap button:hover{text-decoration:underline}
+table.df tr.gap button.un{color:var(--faint)}
+/* sidebar: full names, wrapped instead of cut off */
+.dg-toc a{overflow-wrap:anywhere}
+.dg-toc .grp{overflow-wrap:anywhere;margin-right:12px;text-transform:none}
+table.df tr.hit td{box-shadow:inset 0 0 0 9999px color-mix(in srgb,var(--accent-fill) 22%,transparent)}
+table.df td.hit{box-shadow:inset 0 0 0 9999px color-mix(in srgb,var(--accent-fill) 28%,transparent)}
+table.df td.rg{box-shadow:inset 3px 0 0 var(--accent-fill),inset 9999px 0 0 color-mix(in srgb,var(--accent-fill) 9%,transparent)}
+table.df td.nt{white-space:normal;padding:6px 12px;font:400 calc(14px*var(--ui))/1.55 var(--font-sans);border-block:1px solid var(--line);background:var(--surface);color:var(--fg)}
+table.df td.nt.f{background:var(--sunken)}
+/* note rows: opacity (dg.noteop, full on hover or focus), 收合 = header line only and opens on hover, 隱藏 = no rows */
+table.df td.nt{opacity:var(--note-op,1);transition:opacity .12s}
+table.df td.nt:hover,table.df td.nt:focus-within{opacity:1}
+.notes-hide table.df tr.nrow{display:none}
+.notes-peek table.df td.nt .nb:not(:hover):not(:focus-within)>:not(.nk){display:none}
+.notes-peek table.df td.nt .nb:not(:hover):not(:focus-within)>.nk::after{content:"… 移上去看說明";margin-left:8px;font:400 var(--fs-xs)/1 var(--font-sans);letter-spacing:0;text-transform:none;color:var(--faint)}
+.notes-peek table.df td.nt{padding-block:3px}
+/* 說明種類 (html.nkoff-<kind>, dg.nkoff): a switched-off kind's code notes are not shown; 好處 follows 為什麼, 說明 (no
+   kind) shows only while every kind is on (.nkf = some kind off); 問題 and 風險 always show; station callouts are not
+   touched. A note row left with nothing to show gets .nkx (js-diff.js nkRows). A hidden note leaves a badge (.nbd) in
+   the line-number gutter of its code line; clicking it opens those notes (.open on the note, .on on the badge). */
+.nkoff-what table.df td.nt .nb.nk-what:not(.open),.nkoff-how table.df td.nt .nb.nk-how:not(.open),
+.nkoff-why table.df td.nt .nb:is(.nk-why,.nk-good):not(.open),.nkoff-syntax table.df td.nt .nb.nk-syntax:not(.open),
+.nkf table.df td.nt .nb.nk-info:not(.open){display:none}
+table.df tr.nrow.nkx{display:none}
+table.df td.no .nbg{float:left;display:flex;gap:2px;height:100%;align-items:center}
+.nbd{display:none;appearance:none;border:1px solid var(--c,var(--line-strong));background:var(--surface);color:var(--c,var(--fg));border-radius:4px;padding:0 2px;font:600 10px/14px var(--font-sans);cursor:pointer;opacity:.85}
+.nbd:hover,.nbd.on{opacity:1;background:var(--c,var(--accent-fill));color:var(--bg)}
+.nkoff-what .nbd.k-what,.nkoff-how .nbd.k-how,.nkoff-why .nbd:is(.k-why,.k-good),.nkoff-syntax .nbd.k-syntax,.nkf .nbd.k-info{display:inline-block}
+.nbd.k-what,.dg-tb .nk-what{--c:color-mix(in srgb,var(--new) 55%,var(--accent) 45%)}.nbd.k-how,.dg-tb .nk-how{--c:color-mix(in srgb,var(--accent) 50%,var(--decide) 50%)}
+.nbd.k-syntax,.dg-tb .nk-syntax{--c:color-mix(in srgb,var(--decide) 50%,var(--risk) 50%)}.nbd.k-why,.dg-tb .nk-why{--c:var(--accent-fill)}.nbd.k-good{--c:var(--new)}.nbd.k-info{--c:var(--faint)}
+/* toolbar letters 改 怎 為 語: lit while that kind shows, dim and struck through while it is off */
+.dg-tb .nks{display:inline-flex;gap:2px}
+.dg-tb .nks button{color:var(--c);font-weight:600;min-width:24px}
+.dg-tb .nks button.off{color:var(--faint);opacity:.55;text-decoration:line-through}
+.dg-tb button.on{color:var(--accent)}
+table.df td.nt .nb{border-left:3px solid var(--c,var(--accent-fill));padding:2px 0 2px 10px;margin:2px 0}
+table.df td.nt .nb+.nb{margin-top:6px}
+table.df td.nt .nk{font:600 var(--fs-xs)/1.6 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--c,var(--accent))}
+.nk-what,.callout.what{--c:color-mix(in srgb,var(--new) 55%,var(--accent) 45%);--cs:color-mix(in srgb,var(--new-soft) 50%,var(--accent-soft) 50%)}
+.nk-how,.callout.how{--c:color-mix(in srgb,var(--accent) 50%,var(--decide) 50%);--cs:color-mix(in srgb,var(--accent-soft) 50%,var(--decide-soft) 50%)}
+.nk-syntax,.callout.syntax{--c:color-mix(in srgb,var(--decide) 50%,var(--risk) 50%);--cs:color-mix(in srgb,var(--decide-soft) 50%,var(--risk-soft) 50%)}
+.nk-why{--c:var(--accent-fill)}.nk-good{--c:var(--new)}.nk-risk{--c:var(--decide)}.nk-bug{--c:var(--risk)}.nk-info{--c:var(--faint)}
+.badge{display:inline-grid;place-items:center;width:18px;height:18px;margin-right:6px;border-radius:50%;background:var(--accent-fill);color:var(--on-accent);font:700 calc(11px*var(--ui))/1 var(--font-sans);vertical-align:1px}
+.nt .md{display:inline-block;vertical-align:top}.nt .xref{margin-left:6px;font-size:calc(13px*var(--ui));cursor:pointer}
+/* syntax + intraline word diff */
+.tk-kw{color:var(--c-kw)}.tk-str{color:var(--c-str)}.tk-com{color:var(--c-com);font-style:italic}.tk-num{color:var(--c-num)}.tk-type{color:var(--c-fn)}.tk-attr{color:var(--c-attr)}
+.wa{background:var(--add-word);border-radius:2px}.wd{background:var(--del-word);border-radius:2px}

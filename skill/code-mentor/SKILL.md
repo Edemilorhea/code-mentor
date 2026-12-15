@@ -21,13 +21,15 @@ allowed-tools: Bash(code-mentor *)
 
 | 什麼時候 | 讀哪一份 | 內容 |
 |---|---|---|
-| 流程第 2 步（每次） | `references/plan.md` | 站的結構、覆蓋、預設讀者、callout、寫法（語氣、組織、句子）；`guide.json` 的骨架欄位 |
+| 流程第 2 步（每次） | `references/plan.md` | 站的結構、覆蓋、callout；`guide.json` 的骨架欄位 |
+| 流程第 2 步（每次），和 `plan.md` 一起；站的寫手也讀 | `references/writing.md` | 預設讀者、寫法（語氣、組織、句子、寫完檢查） |
+| 要確認工具把某個檔案猜成哪一類角色標籤時（平常不讀） | `references/roles.md` | 各語言的路徑對應到哪個 `files[path].role` |
 | 模組模式（`collect` 用了 `--module`／`--module-mr`）：流程第 2 步，和 `plan.md` 一起 | `references/module.md` | 模組的站順序、欄位改寫法、長檔案的區塊 |
 | `collect` 的表格有 migration 或產生檔（旗標 gen） | `references/migration.md` | 產生檔的 `explain`、`mapping` |
 | 內容大腦選到路徑 A 或 B | `references/brain.md` | 怎麼用 tutor／review skill |
 | 流程第 4 步，寫第一站之前（`概覽` 不讀） | `references/station.md` | 行註解、`chain`、core 與 detail、驗讀 |
 | 流程第 4 步「平行寫站」：**subagent** 讀（主 session 不讀） | `references/writer.md` | 寫手的做法、站檔 `stations/<站 id>.json` 的格式、回報 |
-| 流程第 4.5 步；或要畫圖、寫 `mechanisms` | `references/spine.md` | 主線 `spines`、簡圖、`diagramFile`、`mechanisms` |
+| 流程第 4.5、4.55 步；或要畫圖、寫 `mechanisms` | `references/spine.md` | 主線 `spines`、閱讀順序 `readingOrders`、簡圖、`diagramFile`、`mechanisms` |
 | 流程第 4.6 步：所有站寫完之後、`check` 之前（`概覽` 不讀） | `references/tables.md` | 資料表 `tables`、`noTables` |
 | 流程第 5 步（只有 `教學`） | `references/logic.md` | 邏輯導讀 `logic`（「邏輯與機制」分頁） |
 | `guide.json` 已存在；或使用者說加深、看不懂 | `references/update.md` | 更新／重做模式、加深、只改一站 |
@@ -157,7 +159,7 @@ code-mentor 只負責 diff 的收集、渲染與覆蓋檢查。講解內容由�
 **讀一站、寫一站。** 不要先把所有 diff 讀完，最後才一次寫 `guide.json`。對話放不下時，較早讀的 diff 會被移出對話，你就得重讀。寫進 `guide.json` 的內容不會消失。
 
 1. `code-mentor collect [選項]`：讀印出的表格（id、狀態、+/−、旗標 gen／large、路徑、hunk 數）。`collect` 已停用 Git 的外部 textconv；二進位檔仍列在清單，不會冒充文字 diff。
-2. 讀本 skill 資料夾的 `references/plan.md`（站的結構、覆蓋、`guide.json` 的骨架欄位）。只讀一次。`collect` 的表格有 migration 或產生檔（旗標 gen）時，同時讀 `references/migration.md`。模組模式同時讀 `references/module.md`。
+2. 讀本 skill 資料夾的 `references/plan.md`（站的結構、覆蓋、`guide.json` 的骨架欄位）和 `references/writing.md`（預設讀者、寫法）。各只讀一次。`collect` 的表格有 migration 或產生檔（旗標 gen）時，同時讀 `references/migration.md`。模組模式同時讀 `references/module.md`。
 3. **先寫規劃。** 只看 `collect` 的表格，把**所有檔案**按情境歸類：核心程式、接線、產生檔、其他變更。馬上把規劃寫進 `guide.json`：`title`、`need`、`depth`、每一站的 `id`／`title`／`hunks`（先填整檔 id，例如 `f13`；順序照 `references/plan.md`「站內順序」），`kinds`（前端／後端／資料模型），以及產生檔與雜訊的 `files[path].summary`／`skip`。每站先只留這三個欄位當骨架。這一步只對「從路徑看不出去向」的檔案用 `show`。
    - 規劃時**不要**讀 `guide.json` 的骨架（`collect` 新建的骨架是空的），也不要先 `show` 一批檔案：站的內容留到第 4 步，由寫那一站的人讀。
    - **分兩次存檔，不要在腦中想完整份才寫。** 第一次只寫站的清單：情境、站的 `id`／`title`／`parent`／`hunks`、`kinds`、產生檔的 `files`。存檔後馬上跑 `check`。第二次才寫下面的功能總覽與 `rules`。一次想完四十站加規則加功能，會花好幾分鐘只在思考。
@@ -181,7 +183,7 @@ code-mentor 只負責 diff 的收集、渲染與覆蓋檢查。講解內容由�
    **平行寫站**（站有 6 個以上時）：
    1. 把站依**功能**分成 3～6 組：同一個功能的站放同一組（子站跟著主站）。各組的程式修改行數要接近，因為最慢的一組決定總時間。共用站放在第一個用到它的功能那一組。
    2. 先定一份**用語表**（這份報告統一的名詞，10～20 個，例：「申報帳號」「審核紀錄」），並為每一站寫一行「這站在講什麼」。
-   3. 每組開一個 subagent，一次全部開出去。**OpenCode 用 `code-mentor-writer`**（只能寫 `.code-mentor/`；內建的 `general` 可以改任何檔案，不要用）；Claude Code、Codex 用一般的 subagent。指派訊息要有：工作資料夾（絕對路徑）、這組的站 id、深度等級、用語表、其他組每站一行的摘要，以及「照 `references/writer.md` 做」（subagent 讀得到 skill 資料夾就讓它自己讀；讀不到就把 `writer.md` 的內容貼進訊息）。**不要把整份 `plan.md`、`station.md` 貼進訊息。**
+   3. 每組開一個 subagent，一次全部開出去。**OpenCode 用 `code-mentor-writer`**（只能寫 `.code-mentor/`；內建的 `general` 可以改任何檔案，不要用）；Claude Code、Codex 用一般的 subagent。指派訊息要有：工作資料夾（絕對路徑）、這組的站 id、深度等級、用語表、其他組每站一行的摘要，以及「照 `references/writer.md` 做」（subagent 讀得到 skill 資料夾就讓它自己讀；讀不到就把 `writer.md` 的內容貼進訊息）。**不要把整份 `plan.md`、`writing.md`、`station.md` 貼進訊息。**
    4. 等全部回報後跑 `check`。有站檔錯誤（檔名對不上站 id、JSON 壞掉）、「還沒寫」或「超過 12 個區塊」時，只重派有問題的那一組。
    5. **掃描一次語意**：讀 `guide.md`（不是 `guide.json`），只改三種問題：同一個東西在不同站用不同名詞、兩站說法互相矛盾、同一件事重複解釋。不要重寫內容。主線、資料表、業務規則由你自己寫（下一步），不分給 subagent。
    
@@ -190,7 +192,7 @@ code-mentor 只負責 diff 的收集、渲染與覆蓋檢查。講解內容由�
    **寫手跑的時候，主 session 不要閒著**：馬上做第 4.5、4.6 步（主線、資料表、`schemaChanges`；這幾項不依賴寫手的內容，只依賴規劃時已定的站與檔案）。寫手回來後再做下面的收尾。
 
 4.5. `導讀`／`教學` 等級：所有站寫完後（有平行寫手時，在寫手跑的時候就做，不要等），讀 `references/spine.md`，為每個**會寫入資料**的使用者操作（新增、註銷…）寫一條 `spines`。這時各站已讀過，主線用站裡已知的事實組成；只為了 `ref` 或確認寫入哪張表才 `show` 單一 hunk。寫完把 `features[].spines` 連上。
-4.55. `導讀`／`教學` 等級，**有 2 條以上主線時**：寫 `readingOrders`（「確認需求」default 和「修改程式」兩種，寫法在 `references/plan.md`「閱讀順序」），並把兩個以上功能的主線都走到的站標 `shared: true`。`check` 會列出漏掉的。
+4.55. `導讀`／`教學` 等級，**有 2 條以上主線時**：寫 `readingOrders`（「確認需求」default 和「修改程式」兩種，寫法在 `references/spine.md`「閱讀順序」），並把兩個以上功能的主線都走到的站標 `shared: true`。`check` 會列出漏掉的。
 4.6. `導讀`／`教學` 等級：讀 `references/tables.md`，從站的呼叫鏈追到 `DbContext`，把功能讀寫的每張表寫進 `tables`（有 `*ModelSnapshot.cs` 時用 `from`）；確定不讀寫資料表時填 `noTables`。
 5. 只有 `教學` 等級：讀 `references/logic.md`，挑出含決策、轉換或規則的核心方法，填 `logic`。一次寫一個 section，寫完就存檔。沒有這類方法（純接線、設定）時可以不填。
 6. `code-mentor check`：修到 0 個錯誤；它只檢查格式與覆蓋，不代表講解內容正確。抽查主要情境、產生檔說明與行註解，刪除套版或沒有證據的說法。中途想知道還有哪些檔案沒涵蓋，也跑 `check`，不要為此重讀 `guide.json`。

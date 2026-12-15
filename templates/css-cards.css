@@ -1,0 +1,41 @@
+/* [part] css-cards.css: tab links and the content of a tab: station cards, chips, rules, tables, callouts. Joined into the page style in CSS_PARTS order (lib/build-html.mjs); later parts win a tie. */
+.tabs a{padding:14px 14px 12px;margin-bottom:-1px;color:var(--muted);text-decoration:none;font:500 calc(15px*var(--ui))/1.2 var(--font-sans);border-bottom:2px solid transparent;white-space:nowrap}
+.tabs a:hover{color:var(--fg)}.tabs a.on{color:var(--fg);border-bottom-color:var(--accent-fill)}
+.content{padding-top:48px}
+.sc-title{font-size:var(--fs-h2);line-height:1.22;font-weight:600;letter-spacing:-.02em;margin:64px 0 4px;max-width:var(--read-w)}
+.sc-title:first-child{margin-top:0}
+.card{display:flex;flex-direction:column;gap:16px;margin:32px 0;padding-top:24px;border-top:1px solid var(--line)}
+.card>.prose{display:flex;flex-direction:column;gap:12px}
+.card h3{font-size:calc(22px*var(--ui));line-height:1.25;font-weight:600;letter-spacing:-.015em}
+.card h3 .num{font:500 var(--fs-xs)/1 var(--font-mono);color:var(--faint);margin-right:.6em;letter-spacing:.06em}
+.chip,.tag{display:inline-flex;align-items:center;gap:5px;vertical-align:middle;padding:3px 8px;border-radius:999px;white-space:nowrap;font:600 calc(11.5px*var(--ui))/1.25 var(--font-mono);letter-spacing:.02em;border:1px solid color-mix(in srgb,var(--c) 40%,transparent);color:var(--c);background:var(--cs)}
+.tag{margin-right:8px}
+.tag.ADDED{--c:var(--new);--cs:var(--new-soft)}.tag.MODIFIED{--c:var(--decide);--cs:var(--decide-soft)}.tag.REMOVED{--c:var(--risk);--cs:var(--risk-soft)}
+.chip{--cs:var(--sunken);margin-left:8px}.chip.done{--c:var(--new)}.chip.unverified{--c:var(--decide)}.chip.gap{--c:var(--risk)}.chip.neutral{--c:var(--muted)}
+.three{display:flex;flex-direction:column;gap:6px;font-size:calc(15px*var(--ui));color:var(--muted)}
+.three b{display:inline-block;min-width:5.5em;color:var(--faint);font:500 var(--fs-xs)/1.8 var(--font-mono);letter-spacing:.04em;text-transform:uppercase}
+.three span.v{color:var(--fg)}
+.three div.v{display:inline-block;width:calc(100% - 6em);vertical-align:top;color:var(--fg)}
+.three div.v .md>p,.three div.v .md>ul{margin:0 0 6px}.three div.v .md>:last-child{margin-bottom:0}.three div.v ul{padding-left:1.2em}
+.feat .three a,.dbtable .three a{text-decoration:none}.feat .three a .num,.dbtable .three a .num{font:500 var(--fs-xs)/1 var(--font-mono);color:var(--faint);margin-right:.4em}
+.dbtable .three{margin-bottom:8px}.dbt{overflow-x:auto}.dbt table.sp-t{width:100%;table-layout:fixed}.dbt table.sp-t td{font-size:calc(13.5px*var(--ui));vertical-align:top;overflow-wrap:anywhere}
+.rules .rule{padding-top:12px;border-top:1px solid var(--line);scroll-margin-top:64px}.rules .rule h4{margin:0 0 8px;font-size:calc(17px*var(--ui));line-height:1.4;font-weight:600}
+.rules .rid{display:inline-block;margin-right:.6em;padding:2px 8px;border:1px solid var(--line-strong);border-radius:999px;background:var(--sunken);font:600 var(--fs-xs)/1.3 var(--font-mono);color:var(--decide);vertical-align:middle}
+.rules .three a,.forr a,.dbr a{text-decoration:none}.forr,.dbr{margin-top:4px;font-size:var(--fs-xs)}.forr .num,.dbr .num{font-family:var(--font-mono);margin-right:.3em}
+.dbk{color:var(--muted);font-size:var(--fs-xs);margin-top:3px}.dbv{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px;font-size:var(--fs-xs)}
+code.chg-ok,.chgt.chg-ok{color:var(--ok)}code.chg-warn,.chgt.chg-warn{color:var(--warn)}.chgt{font-size:var(--fs-xs);margin-left:6px;font-weight:600}
+.dbused>summary{cursor:pointer;color:var(--muted);font-size:var(--fs-sm);margin:8px 0}.dbused .ug{margin:4px 0 8px}.dbused .ug>b{font-size:var(--fs-xs);color:var(--muted)}.dbused ul{margin:2px 0 0;padding-left:18px}
+.dbrest>summary{cursor:pointer;color:var(--muted);font-size:var(--fs-xs);margin:10px 0 4px}
+#ov-rest ul{padding-left:20px;margin-top:4px;display:flex;flex-direction:column;gap:4px}
+.intuition{padding:12px 16px;border-radius:var(--radius);background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);font-size:calc(15px*var(--ui))}
+.intuition .ct,.callout .ct{font:600 var(--fs-xs)/1.6 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--c,var(--accent))}
+/* 閱讀順序 switch: one pill per readingOrders label, the chosen one filled; its why next to it */
+.rdo{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:8px 0}.callout>p{margin:0}
+.rdo .seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:999px;overflow:hidden}
+.rdo .seg button{appearance:none;border:0;background:var(--surface);color:var(--muted);font:600 var(--fs-sm)/1 var(--font-sans);padding:7px 14px;cursor:pointer}
+.rdo .seg button+button{border-left:1px solid var(--line-strong)}
+.rdo .seg button[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent)}
+.rdo .meta{font-size:var(--fs-sm)}
+.callout{--c:var(--accent);--cs:var(--accent-soft);padding:12px 16px;border-radius:var(--radius);background:var(--cs);border:1px solid color-mix(in srgb,var(--c) 35%,transparent);font-size:calc(15px*var(--ui))}
+.callout.good{--c:var(--new);--cs:var(--new-soft)}.callout.risk{--c:var(--decide);--cs:var(--decide-soft)}.callout.bug{--c:var(--risk);--cs:var(--risk-soft)}
+.md p+p,.md ul,.md p+ul,.md ul+p{margin-top:6px}.md ul{padding-left:20px;display:flex;flex-direction:column;gap:4px}

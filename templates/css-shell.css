@@ -1,0 +1,212 @@
+/* [part] css-shell.css: the page frame: sidebar, corner controls, settings panel, floating toolbar, station list, station folding, header, tab bar, call chain. Joined into the page style in CSS_PARTS order (lib/build-html.mjs); later parts win a tie. */
+/* layout: TOC + main; prose keeps a readable measure, diffs use --diff-width and may extend right */
+.dg-doc{max-width:none;margin-inline:auto;display:block}
+.dg-main{min-width:0}
+/* keep content off the screen edges: text running edge to edge is tiring to read */
+@media(min-width:1160px){.dg-main{padding-inline:48px}}
+/* sidebar width follows the window: 15% of it, at least 210px, at most 290px; dragging its edge sets --toc-w (js-diff.js) */
+:root{--toc-w:clamp(210px,15vw,290px)}
+/* the sidebar reaches the left screen edge and the full height, on its own slightly different background */
+@media(min-width:1160px){.dg-doc{display:grid;grid-template-columns:var(--toc-w) minmax(0,1fr);gap:32px}
+.dg-toc{position:sticky;top:0;align-self:start;height:100vh;overflow-y:auto;margin-left:calc(-1*var(--gutter));padding:56px 8px 120px var(--gutter);box-sizing:border-box;background:var(--side);border-right:1px solid var(--line);scrollbar-width:thin}}
+@media(max-width:1159.98px){.dg-toc{display:none}}
+.toc-off .dg-doc{display:block}.toc-off .dg-toc{display:none}
+.toc-rz{position:fixed;top:0;bottom:0;left:calc(var(--gutter) + var(--toc-w) - 3px);width:7px;z-index:30;cursor:col-resize}
+.toc-rz:hover,.toc-rz.on{background:linear-gradient(90deg,transparent 2px,var(--accent-fill) 2px,var(--accent-fill) 4px,transparent 4px)}
+@media(max-width:1159.98px){.toc-rz{display:none}}
+.toc-off .toc-rz{display:none}
+/* top-left: sidebar toggle + theme, icon buttons (the sidebar toggle shows "close" while open, "open" while closed) */
+.dg-fab{position:fixed;top:10px;left:var(--gutter);z-index:25;display:flex;gap:6px}
+.dg-fab button,.dg-set>button{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:34px;min-width:34px;padding:0 8px;border:1px solid var(--line-strong);background:var(--surface);color:var(--muted);border-radius:8px;cursor:pointer;font:500 calc(13px*var(--ui))/1 var(--font-sans)}
+.dg-fab button:hover,.dg-set>button:hover,.dg-set>button[aria-expanded=true]{background:var(--sunken);color:var(--fg)}
+.dg-fab svg,.dg-set svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* the content moves out from under the top-left buttons when there is no sidebar to hold them */
+.top{padding-top:56px}
+@media(max-width:1159.98px){.tabbar{padding-left:calc(var(--gutter) + 46px)}}
+/* only a full-width column reaches the top-left buttons; a centred one starts clear of them */
+.toc-off.text-fill .tabbar{padding-left:calc(var(--gutter) + 86px)}
+/* bottom-left: display settings; sits at the foot of the sidebar, or as an icon when the sidebar is hidden */
+.dg-set{position:fixed;left:var(--gutter);bottom:16px;z-index:35;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+/* sidebar open: the sidebar spans 0..gutter+toc-w (its negative margin, .dg-toc), so center the controls in it with equal side gaps */
+@media(min-width:1160px){:root:not(.toc-off) .dg-set{left:12px}
+:root:not(.toc-off) .dg-set .layer select{width:calc(var(--toc-w) + var(--gutter) - 24px)}
+:root:not(.toc-off) .dg-set>button{width:calc(var(--toc-w) + var(--gutter) - 24px);justify-content:flex-start;padding:0 12px}}
+@media(max-width:1159.98px){.dg-set .lbl{display:none}}
+.toc-off .dg-set .lbl{display:none}
+.dg-set>.pb{display:flex;gap:6px;width:100%}
+.dg-set>.pb button{flex:1;appearance:none;font:500 calc(12px*var(--ui))/1.3 var(--font-sans);min-height:34px;padding:4px 6px;border:1px solid var(--line-strong);background:var(--surface);color:var(--fg);border-radius:8px;cursor:pointer}
+.dg-set>.pb button:hover{background:var(--sunken)}
+.dg-set>.pb button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.dg-set>.pb svg{width:16px;height:16px;flex:none}
+/* sidebar shown: the band has room for words, so the file buttons keep their names and drop the icon */
+@media(min-width:1160px){:root:not(.toc-off) .dg-set>.pb svg{display:none}}
+/* no sidebar (hidden, or a narrow window): every control in the corner is an icon in one row; names are in tooltips */
+@media(max-width:1159.98px){.dg-set{flex-direction:row;align-items:center;gap:6px}.dg-set>.pb{width:auto}.dg-set>.pb button{flex:none;width:34px;padding:0}}
+.toc-off .dg-set{flex-direction:row;align-items:center;gap:6px}
+.toc-off .dg-set>.pb{width:auto}.toc-off .dg-set>.pb button{flex:none;width:34px;padding:0}
+/* the layer select as an icon: the chosen value is in its tooltip, the list opens as usual */
+@media(max-width:1159.98px){.dg-set .layer select{width:34px;height:34px;padding:0;color:transparent;background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23a0a0ad' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M12 4l8 4-8 4-8-4z M4 12l8 4 8-4 M4 16l8 4 8-4'/%3E%3C/svg%3E") no-repeat center}}
+.toc-off .dg-set .layer select{width:34px;height:34px;padding:0;color:transparent;background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23a0a0ad' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M12 4l8 4-8 4-8-4z M4 12l8 4 8-4 M4 16l8 4 8-4'/%3E%3C/svg%3E") no-repeat center}
+.dg-set .layer option{color:var(--fg);background:var(--surface)}
+@media(min-width:1160px){:root:not(.toc-off) .dg-set>.pb{width:calc(var(--toc-w) + var(--gutter) - 24px)}}
+@media(max-width:1159.98px){.dg-set>.pb{max-width:calc(100vw - 2*var(--gutter))}}
+.toc-off .dg-set>.pb{max-width:calc(100vw - 2*var(--gutter))}
+/* sidebar open: the controls get their own band at the foot of the sidebar, so the list never runs under them;
+   the sidebar list ends above the band (--set-h is measured by js-router.js). The chevron folds the band to the settings button only. */
+@media(min-width:1160px){:root:not(.toc-off) .dg-set{left:0;bottom:0;width:calc(var(--toc-w) + var(--gutter));padding:14px 12px;box-sizing:border-box;background:var(--side);border-top:1px solid var(--line);border-right:1px solid var(--line)}
+:root:not(.toc-off) .dg-toc{padding-bottom:calc(var(--set-h,150px) + 16px)}}
+.dg-set>.smin{display:none}
+@media(min-width:1160px){:root:not(.toc-off) .dg-set>.smin{display:inline-flex;position:absolute;top:-12px;right:12px;width:auto;min-width:0;height:22px;padding:0 6px;border-radius:11px}}
+.dg-set>.smin svg{width:14px;height:14px;transition:transform .15s}
+.set-min .dg-set>.smin svg{transform:rotate(180deg)}
+.set-min .dg-set>.layer,.set-min .dg-set>.pb{display:none}
+/* folded band: one thin row of icon buttons (顯示設定, plus 顯示工具列 while the toolbar is hidden); names in tooltips */
+.set-min .dg-set .lbl{display:none}
+@media(min-width:1160px){:root.set-min:not(.toc-off) .dg-set{flex-direction:row;padding:8px 12px}
+:root.set-min:not(.toc-off) .dg-set>button:not(.smin){width:auto;padding:0 8px}}
+.dg-set .pnl{position:absolute;left:0;bottom:calc(100% + 8px);width:min(300px,calc(100vw - 2*var(--gutter)));max-height:calc(100vh - 170px);overflow:auto;padding:8px 14px 12px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);box-shadow:0 12px 36px rgba(0,0,0,.4)}
+.dg-set .pnl[hidden]{display:none}
+.dg-set .ph{font:600 var(--fs-xs)/1.3 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin:10px 0 2px}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;font-size:calc(14px*var(--ui));color:var(--fg);cursor:pointer}
+.sw .n{color:var(--faint);font-size:calc(12.5px*var(--ui));margin-left:4px}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw i{flex:none;position:relative;width:34px;height:20px;border-radius:999px;background:var(--line-strong);transition:background .15s}
+.sw i::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--fg);transition:transform .15s}
+.sw input:checked+i{background:var(--accent-fill)}.sw input:checked+i::after{transform:translateX(14px);background:var(--on-accent)}
+.sw input:focus-visible+i{outline:2px solid var(--accent);outline-offset:2px}
+/* 預設收合: one row in the panel; opening it shows the role switches, indented */
+.frd>summary{display:flex;align-items:center;gap:8px;padding:8px 0;font-size:calc(14px*var(--ui));color:var(--fg);cursor:pointer;list-style:none}
+.frd>summary::-webkit-details-marker{display:none}
+.frd>summary .n{flex:1;min-width:0;text-align:right;color:var(--faint);font-size:calc(12.5px*var(--ui));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frd>summary::after{content:"▸";color:var(--muted);transition:transform .12s}
+.frd[open]>summary::after{transform:rotate(90deg)}
+.frd>.sw{padding:5px 0 5px 12px}
+.sz{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0;font-size:var(--fs-sm);color:var(--fg)}
+.sz .ctl{display:inline-flex;align-items:center;border:1px solid var(--line-strong);border-radius:8px;overflow:hidden}
+.sz button{appearance:none;width:30px;height:28px;border:0;background:var(--surface);color:var(--fg);cursor:pointer;font:500 var(--fs-sm)/1 var(--font-sans)}
+.sz button:hover{background:var(--sunken)}
+.sz .v{min-width:52px;text-align:center;font:500 var(--fs-xs)/1 var(--font-mono);color:var(--muted);border-inline:1px solid var(--line-strong);height:28px;line-height:28px}
+/* keyboard set: 一般 / vim segmented buttons, and the link that opens the ? help */
+.kset button{width:auto;padding:0 12px}
+.kset button+button{border-left:1px solid var(--line-strong)}
+.kset button[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent)}
+.klink{appearance:none;border:0;background:none;padding:4px 0;color:var(--accent);font:500 var(--fs-sm)/1.4 var(--font-sans);cursor:pointer}
+.klink:hover{text-decoration:underline}
+/* ? help: the keys of the current set, over a dimmed page */
+.dg-keys{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.45)}
+.dg-keys[hidden]{display:none}
+.dg-keys .kp{width:min(560px,100%);max-height:calc(100vh - 48px);overflow:auto;padding:12px 18px 14px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);color:var(--fg);box-shadow:0 12px 36px rgba(0,0,0,.4);font-size:var(--fs-sm)}
+.dg-keys .kh{display:flex;align-items:center;gap:10px;font-size:calc(15px*var(--ui))}
+.dg-keys .ks{color:var(--muted);font-size:var(--fs-xs);border:1px solid var(--line-strong);border-radius:999px;padding:2px 8px}
+.dg-keys .kx{margin-left:auto;appearance:none;border:0;background:none;color:var(--muted);cursor:pointer;font-size:16px;padding:4px}
+.dg-keys .kx:hover{color:var(--fg)}
+.dg-keys .ph{font:600 var(--fs-xs)/1.3 var(--font-mono);letter-spacing:.08em;color:var(--faint);margin:12px 0 4px}
+.dg-keys dl{display:grid;grid-template-columns:7.5em 1fr;gap:5px 14px;margin:0;align-items:center}
+.dg-keys dt{white-space:nowrap}
+.dg-keys dd{margin:0;color:var(--fg)}
+.dg-keys kbd{display:inline-block;min-width:1.6em;padding:1px 6px;margin-right:2px;text-align:center;border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:5px;background:var(--sunken);color:var(--fg)}
+.dg-keys .kf{margin:12px 0 0;color:var(--muted);font-size:var(--fs-xs)}
+/* text width: text always spans the content column; "fill" = the column uses the whole window,
+   off = the column (text and diffs together) is centred with a comfortable maximum width */
+:root .prose,:root .lead,:root .sc-title,:root .top h1{max-width:none}
+:root:not(.text-fill) .dg-main{width:100%;max-width:1240px;margin-inline:auto}
+.dg-tb{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:4px;max-width:calc(100vw - 24px);padding:6px 8px;border:1px solid var(--line-strong);border-radius:999px;background:var(--surface);box-shadow:0 8px 28px rgba(0,0,0,.35);font:500 calc(12.5px*var(--ui))/1 var(--font-sans)}
+.dg-tb[hidden]{display:none}.dg-main{padding-bottom:88px}
+/* half-round tab on the toolbar's left end: hides the toolbar; the sidebar-corner button (.dg-set [data-ui=tbshow]) brings it back */
+.dg-tb button.hd{width:22px;min-width:22px;padding:0 0 0 4px;margin-left:-4px;border-radius:999px 4px 4px 999px;color:var(--muted)}
+.dg-tb .hd svg,.dg-set [data-ui=tbshow] svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dg-set [data-ui=tbshow][hidden]{display:none}
+.dg-tb .nm{font:500 calc(12.5px*var(--ui))/1 var(--font-mono);color:var(--fg);white-space:nowrap;padding:0 8px}
+.dg-tb .sep{width:1px;height:18px;background:var(--line-strong);margin:0 4px}
+.dg-tb button{appearance:none;font:inherit;height:28px;padding:0 10px;border:0;border-radius:999px;background:transparent;color:var(--fg);cursor:pointer;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dg-tb button:hover:not(:disabled){background:var(--sunken)}.dg-tb button:disabled{color:var(--faint);cursor:default}
+.dg-tb [data-tb=fsv]{color:var(--muted)}
+.dg-tb.compact button{min-width:28px;padding:0 7px;font-size:calc(14px*var(--ui))}
+/* button groups that do not fit move into the ⋯ menu (js-toolbar.js fit); in the menu each group is one labelled row */
+.dg-tb .slot,.dg-tb .tgp{display:contents}
+.dg-tb .more-w{position:relative;display:inline-flex}.dg-tb .more-w[hidden]{display:none}
+.dg-tb .tbmenu{position:absolute;right:-8px;bottom:calc(100% + 12px);display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);box-shadow:0 8px 28px rgba(0,0,0,.35)}
+.dg-tb .tbmenu[hidden]{display:none}
+.dg-tb .tbmenu [data-mslot]:empty{display:none}
+.dg-tb .tbmenu .tgp{display:flex;align-items:center;gap:2px;white-space:nowrap}
+.dg-tb .tbmenu .tgp::before{content:attr(data-name);min-width:64px;color:var(--muted);font-size:var(--fs-xs)}
+.dg-tb .tbmenu .sep{display:none}
+.blk.cur{box-shadow:0 0 0 2px #3b82f6,0 0 14px 2px rgba(59,130,246,.55)}
+@media(max-width:1159.98px){.dg-fab [data-ui=toc]{display:none}}
+.dg-toc .pd{color:var(--faint)}
+.dg-toc{font-size:calc(13.5px*var(--ui))}
+.dg-toc a{display:block;padding:5px 12px;margin-left:-1px;border-left:2px solid transparent;color:var(--muted);text-decoration:none;line-height:1.35}
+.dg-toc a:hover{color:var(--fg)}.dg-toc a.sub{padding-left:26px;font-size:calc(13px*var(--ui));padding-block:4px}
+.dg-toc .grp{font:500 var(--fs-sm)/1.4 var(--font-sans);letter-spacing:.01em;color:var(--muted);margin:16px 0 6px 12px}
+/* station list: each entry its own block with a gap, wrapped lines hang under the title, a main station
+   opens a new group (gap + its sub-stations sit on a guide line) so a long title never runs into the next one */
+a.stl{color:var(--accent);text-decoration:underline dotted;text-underline-offset:3px;white-space:nowrap}
+.dg-toc a.st{display:flex;gap:6px;margin-top:3px}
+.dg-toc a.st .tn{flex:none;font-variant-numeric:tabular-nums}
+.dg-toc a.st:not(.sub){margin-top:10px;color:var(--fg);font-weight:500}
+.dg-toc .grp+a.st:not(.sub){margin-top:2px}
+.dg-toc a.st.sub{margin-left:14px;padding-left:12px;border-left-color:var(--line)}
+/* 依情境: a main station with sub-stations is a group (.sg): the caret at its right folds the sub-station list */
+.dg-toc .sg{position:relative;margin-top:10px}.dg-toc .sg>a.st:not(.sub){margin-top:0;padding-right:30px}
+.dg-toc .grp+.sg{margin-top:2px}
+.dg-toc .sgc{position:absolute;top:2px;right:4px;width:24px;height:24px;border:0;border-radius:6px;background:transparent;color:var(--faint);cursor:pointer;padding:0}
+.dg-toc .sgc:hover{background:var(--sunken);color:var(--fg)}
+.dg-toc .sgc::before{content:"";display:block;width:6px;height:6px;margin:6px auto 0;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);transition:transform .12s}
+.dg-toc .sg.shut>.sgc::before{transform:rotate(-45deg);margin-top:8px}
+.dg-toc .sg.shut>.sgk{display:none}
+/* the station cards: heading is the fold handle; a folded card keeps only the heading line */
+.card.fold>.prose>h3{cursor:pointer;display:flex;align-items:baseline;gap:.4em;flex-wrap:wrap}
+.card.fold>.prose>h3:focus-visible{outline:2px solid var(--accent-fill);outline-offset:3px;border-radius:4px}
+.card.fold>.prose>h3 .gcr{flex:none;display:inline-block;width:7px;height:7px;margin-right:.45em;border:solid var(--muted);border-width:0 1.6px 1.6px 0;transform:rotate(45deg) translateY(-3px);transition:transform .12s}
+.card.fold.shut>.prose>h3 .gcr{transform:rotate(-45deg) translateY(-1px)}
+.card.fold.shut{gap:0}
+/* the station the floating toolbar acts on (o folds it), like .blk.cur for a code card: the frame spans the station's
+   whole range; on a main station that is its box (.stg) with the sub-stations */
+.card.fold.sub.cur,.stg:has(>.card.fold.cur:first-child){outline:2px solid #3b82f6;outline-offset:6px;border-radius:6px}
+.stg:has(>.card.fold.cur:first-child){border-top-color:transparent}
+/* the frame above already marks it: no second ring on the focused heading */
+.card.fold.cur>.prose>h3:focus-visible{outline:none}
+/* a folded main station hides its sub-stations */
+.stg:has(>.card.fold.shut:first-child)>.card.sub{display:none}
+.card.fold.shut>*:not(.prose),.card.fold.shut>.prose>*:not(h3){display:none}
+/* sub-stations: one continuous guide line on the left, no top rule (a top rule plus the left line drew a corner at each card) */
+.card.fold.sub{margin:0 0 0 20px;padding:12px 0 12px 16px;border-top:0;border-left:2px solid var(--line)}
+.stg>.card.fold:first-child:not(.shut){margin-bottom:12px}
+/* the box carries the main station's top rule and spacing, so the focus frame does not cut through a rule */
+.stg{margin:32px 0;padding-top:24px;border-top:1px solid var(--line)}
+.stg>.card.fold:first-child{margin-top:0;padding-top:0;border-top:0}
+.card.fold.sub>.prose>h3{font-size:calc(19px*var(--ui))}
+.tools button{appearance:none;font:500 calc(12px*var(--ui))/1 var(--font-sans);border:1px solid var(--line-strong);background:var(--surface);color:var(--fg);border-radius:6px;padding:5px 9px;margin-left:6px;cursor:pointer}
+.tools button:hover{background:var(--sunken)}.tools .meta{margin-left:12px}
+.dg-toc a.on{color:var(--fg);border-left-color:var(--accent-fill);background:linear-gradient(90deg,var(--accent-soft),transparent)}
+.prose{max-width:var(--read-w)}
+.top{padding-block:32px 8px}
+.eyebrow{font:600 var(--fs-sm)/1.3 var(--font-sans);letter-spacing:.06em;color:var(--accent)}
+.top h1{font-size:var(--fs-h1);line-height:1.08;font-weight:650;letter-spacing:-.035em;max-width:24ch;margin:12px 0}
+.meta{font-size:var(--fs-sm);color:var(--muted)}
+.lead{font-size:var(--fs-lg);line-height:1.55;color:var(--muted);max-width:62ch;margin:16px 0}
+.lead b{color:var(--fg)}
+.keyline{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:calc(15px*var(--ui));color:var(--muted);align-items:center}
+.keyline .add{color:var(--new)}.keyline .del{color:var(--risk)}
+details.commits{font-size:var(--fs-sm);margin:8px 0;color:var(--muted)}
+.tabbar{position:sticky;top:0;z-index:20;margin-inline:calc(-1*var(--gutter));padding-inline:var(--gutter);background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);margin-top:16px}
+.tabbar{display:flex;align-items:center;gap:12px}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+/* depth of this report (概覽/導讀/教學): the text always names the depth, colour only helps */
+.draft-bar{padding:8px 16px;text-align:center;font:600 calc(13.5px*var(--ui))/1.4 var(--font-sans);background:var(--warn-bg);color:var(--warn);border-bottom:1px solid var(--warn)}
+.depth-badge{margin-left:auto;flex:none;padding:4px 10px;border-radius:99px;font:600 calc(12.5px*var(--ui))/1.2 var(--font-sans);white-space:nowrap;cursor:help;border:1px solid var(--line-strong);background:var(--sunken);color:var(--fg)}
+.depth-badge[data-depth=導讀]{background:var(--accent-soft);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 35%,transparent)}
+.depth-badge[data-depth=教學]{background:var(--accent-fill);color:var(--on-accent);border-color:var(--accent-fill)}
+/* layer view selector: fixed bottom-left above the settings button (see .dg-set) */
+.layer select{appearance:none;font:600 calc(14px*var(--ui))/1 var(--font-sans);color:var(--fg);background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23888'/%3E%3C/svg%3E") no-repeat right 10px center;border:1px solid var(--line-strong);border-radius:8px;padding:7px 28px 7px 11px;cursor:pointer}
+.layer select:hover{border-color:var(--accent-fill)}
+.layer-hint{margin:16px 0 0;padding:10px 14px;border:1px dashed var(--line-strong);border-radius:8px;color:var(--muted);font-size:var(--fs-sm)}
+/* call chain of a station */
+.chain{margin:12px 0 4px;border:1px solid var(--line);border-radius:8px;background:var(--sunken);padding:10px 14px}
+.chain .ct{font:600 var(--fs-xs)/1.3 var(--font-sans);color:var(--muted);margin-bottom:6px}
+.chain .cg{display:grid;grid-template-columns:max-content minmax(12em,1fr);overflow-x:auto}
+.chain .cc,.chain .cn{padding:3px 0;border-top:1px solid var(--line)}
+.chain .cg>div:nth-child(-n+2){border-top:0}
+.chain .cc{font:400 var(--fs-code,14px)/1.6 var(--font-mono);white-space:pre;color:var(--fg);padding-right:28px}
+.chain .cn{font:400 var(--fs-sm)/1.6 var(--font-sans);color:var(--muted);padding-left:14px;border-left:2px solid var(--line)}
+.chain .cw{font-weight:600;color:var(--accent-fill)}

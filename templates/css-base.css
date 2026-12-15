@@ -1,0 +1,39 @@
+/* Design tokens re-implemented by hand to match the look of "explainer-kit" (Violet theme):
+   same type scale, spacing scale, radius and colour roles. Values only; no kit CSS is copied verbatim.
+   The kit ships no licence file, so nothing is vendored. Fonts: Geist/Inter first (used when installed),
+   then CJK fallbacks. No web font is loaded because the report must work offline. */
+:root{
+  --font-sans:"Geist","Inter","Noto Sans TC","Microsoft JhengHei",ui-sans-serif,system-ui,sans-serif;
+  --font-mono:"Geist Mono","JetBrains Mono",ui-monospace,Consolas,"Cascadia Mono",monospace;
+  --radius:12px;--radius-sm:8px;
+  --bg:#09090b;--side:#101013;--surface:#111114;--sunken:#17171c;--line:#24242b;--line-strong:#34343e;
+  --fg:#ededf1;--muted:#a0a0ad;--faint:#80808d;
+  --accent:#b3a8ff;--accent-fill:#8d7dff;--accent-soft:#211d45;--on-accent:#09090b;
+  --new:#4fd18b;--new-soft:#122a1f;--risk:#f2626a;--risk-soft:#2c1418;--decide:#f2b544;--decide-soft:#2e2412;
+  --code-bg:#0d0d10;--c-kw:#c792ea;--c-str:#a5e3a0;--c-fn:#82aaff;--c-com:#92929f;--c-num:#f78c6c;--c-attr:#f2b544;
+  --add-bg:rgba(79,209,139,.12);--add-gut:rgba(79,209,139,.22);--add-word:rgba(79,209,139,.38);
+  --del-bg:rgba(242,98,106,.12);--del-gut:rgba(242,98,106,.22);--del-word:rgba(242,98,106,.38);
+  --hunk-bg:#16162a;--ui:1;--fs-xs:calc(13px*var(--ui));--fs-sm:calc(14px*var(--ui));--fs-base:calc(16px*var(--ui));--fs-lg:calc(18.5px*var(--ui));
+  --fs-h2:calc(clamp(22px,3.2vw,27px)*var(--ui));--fs-h1:calc(clamp(31px,5.4vw,50px)*var(--ui));
+  --gutter:16px;--read-w:720px;--diff-width:100%;--split:50%;color-scheme:dark}
+@media(min-width:720px){:root{--gutter:32px}}
+/* theme: js sets data-theme from the saved choice or the system preference */
+:root[data-theme=light]{
+  --bg:#fafafb;--side:#f1f1f5;--surface:#fff;--sunken:#f3f3f7;--line:#e5e5ec;--line-strong:#d3d3dd;--fg:#0b0b10;--muted:#555563;--faint:#666674;
+  --accent:#4231d6;--accent-fill:#5a48ee;--accent-soft:#eeebff;--on-accent:#fff;
+  --new:#157a44;--new-soft:#e6f4ec;--risk:#c62a36;--risk-soft:#fcebec;--decide:#9a5b00;--decide-soft:#fbf0dc;
+  --code-bg:#f6f6f9;--c-kw:#8a2fc4;--c-str:#2f7d32;--c-fn:#2557c9;--c-com:#666674;--c-num:#b5481f;--c-attr:#9a5b00;
+  --add-bg:rgba(21,122,68,.10);--add-gut:rgba(21,122,68,.20);--add-word:rgba(21,122,68,.30);
+  --del-bg:rgba(198,42,54,.09);--del-gut:rgba(198,42,54,.19);--del-word:rgba(198,42,54,.28);--hunk-bg:#eaeaf7;color-scheme:light}
+/* aliases used by build-time SVG (lib/svg.mjs) */
+:root{--card:var(--surface);--text:var(--fg);--accent-bg:var(--accent-soft);--inline-bg:var(--sunken);--bad:var(--risk);--bad-bg:var(--risk-soft);--ok:var(--new);--ok-bg:var(--new-soft);--warn:var(--decide);--warn-bg:var(--decide-soft)}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 var(--fs-base)/1.6 var(--font-sans);padding-inline:var(--gutter);padding-bottom:96px;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1,h2,h3,h4,p,ul,ol{margin:0}h1,h2,h3{text-wrap:balance}
+a{color:var(--accent);text-underline-offset:3px;text-decoration-thickness:1px}a:hover{text-decoration-thickness:2px}
+code,kbd{font-family:var(--font-mono);font-size:.875em;font-variant-ligatures:none}
+:not(pre)>code{background:var(--sunken);border:1px solid var(--line);padding:.06em .36em;border-radius:5px;overflow-wrap:anywhere}
+b,strong{font-weight:600;color:var(--fg)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+::selection{background:var(--accent-soft)}

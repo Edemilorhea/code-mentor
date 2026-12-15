@@ -14,7 +14,7 @@
 
 ## 做法
 
-1. 先讀 skill 資料夾的 `references/station.md`，再讀 `references/plan.md` 的「寫法」一節。各讀一次。
+1. 先讀 skill 資料夾的 `references/station.md`，再讀 `references/writing.md`（預設讀者與寫法）。各讀一次。
 2. 每一站依序做：
    1. `code-mentor show <hunk id 或檔案 id> --dir <工作資料夾>`：只看這一站的程式。
    2. 依 `station.md` 把這一站一次寫完：`situation`、`purpose`、`did`、`change`、`chain`、callout、`notes`。`did` 寫讀者看得到的結果，程式名稱放進註解。

@@ -395,7 +395,7 @@ code-mentor serve --answer off
 }]
 ```
 
-流程見 [`skill/code-mentor/SKILL.md`](skill/code-mentor/SKILL.md)。欄位與寫作規則依步驟分在 [`skill/code-mentor/references/`](skill/code-mentor/references/)：`plan.md`（站與骨架）、`station.md`（行註解與呼叫鏈）、`spine.md`（主線、機制與圖）、`logic.md`（邏輯導讀）、`migration.md`（產生檔）、`update.md`（更新、加深、看不懂）。
+流程見 [`skill/code-mentor/SKILL.md`](skill/code-mentor/SKILL.md)。欄位與寫作規則依步驟分在 [`skill/code-mentor/references/`](skill/code-mentor/references/)：`plan.md`（站與骨架）、`writing.md`（預設讀者與寫法）、`roles.md`（檔案角色標籤怎麼猜）、`station.md`（行註解與呼叫鏈）、`spine.md`（主線、閱讀順序、機制與圖）、`logic.md`（邏輯導讀）、`migration.md`（產生檔）、`update.md`（更新、加深、看不懂）。
 
 ## 常見問題
 
@@ -435,7 +435,7 @@ node lib/selftest.mjs         # check 與 logic（邏輯導讀）驗證、HTML�
 npm i -g .                    # 從原始碼安裝
 ```
 
-結構：`lib/run.mjs` 是四個指令的主體，CLI（`bin/`）和 OpenCode plugin（`plugin/index.mjs`）共用。報告整頁由 `templates/js-*.js` 在瀏覽器渲染，要顯示哪些分頁由 `lib/build-html.mjs` 的 `tabsHtml` 決定；快捷鍵定義在 `templates/js-diff.js` 的 `KEYMAP`；`lib/efsnapshot.mjs` 解析 EF ModelSnapshot 給資料表分頁用；`lib/serve.mjs` 是即時預覽。本機測 plugin 可在 `opencode.json` 用 `{ "package": "<repo 絕對路徑>" }` 載入。
+結構：`lib/run.mjs` 是四個指令的主體，CLI（`bin/`）和 OpenCode plugin（`plugin/index.mjs`）共用。報告整頁由 `templates/js-*.js` 在瀏覽器渲染，樣式在 `templates/css-*.css`；兩者都依頁面區域分檔，`lib/build-html.mjs` 的 `JS_PARTS`、`CSS_PARTS` 決定接合順序。要顯示哪些分頁由 `tabsHtml` 決定；快捷鍵定義在 `templates/js-toolbar.js` 的 `KEYMAP`；`lib/efsnapshot.mjs` 解析 EF ModelSnapshot 給資料表分頁用；`lib/serve.mjs` 是即時預覽。本機測 plugin 可在 `opencode.json` 用 `{ "package": "<repo 絕對路徑>" }` 載入。
 
 ## License
 
