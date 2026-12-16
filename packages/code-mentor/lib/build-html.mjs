@@ -11,7 +11,7 @@ const T = (n) => fs.readFileSync(fileURLToPath(new URL('../templates/' + n, impo
 // The page script and style are written as parts, one per area of the page, and joined here in this order.
 // The script parts share one global scope: a part may call a function of a later part, but code that runs while the
 // page loads (top-level statements) can only use what an earlier part has already defined, so the order matters.
-const JS_PARTS = ['js-highlight.js', 'js-diff.js', 'js-toolbar.js', 'js-page.js', 'js-stations.js', 'js-tabs.js', 'js-layers.js', 'js-reader.js', 'js-qa.js', 'js-files.js', 'js-router.js'];
+const JS_PARTS = ['js-highlight.js', 'js-diff.js', 'js-toolbar.js', 'js-page.js', 'js-stations.js', 'js-tabs.js', 'js-layers.js', 'js-reader.js', 'js-files.js', 'js-router.js'];
 const CSS_PARTS = ['css-base.css', 'css-shell.css', 'css-reader.css', 'css-cards.css', 'css-diff.css', 'css-views.css'];
 
 export function buildHtml(diff, guide, opts = {}) {

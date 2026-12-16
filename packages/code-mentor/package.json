@@ -6,6 +6,7 @@
   "main": "plugin/index.mjs",
   "exports": {
     ".": "./plugin/index.mjs",
+    "./api": "./lib/api.mjs",
     "./package.json": "./package.json"
   },
   "bin": {

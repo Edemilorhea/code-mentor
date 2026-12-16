@@ -6,7 +6,10 @@ import { agent, resolveCli, runAnswer } from './answer-cli.mjs';
 
 const reason = (e) => String(e?.message || e || '回答失敗').split(/\r?\n/)[0].slice(0, 300);
 
-export function answerQueue(work, cwd, requested, notify) {
+// How many answers may run at once across every report the server has open. Each answer is a CLI process.
+export function pool(max) { return { max, busy: 0, wake: new Set() }; }
+
+export function answerQueue(work, cwd, requested, notify, slots = pool(2)) {
   let cli, error = '';
   try { cli = resolveCli(requested); } catch (e) { error = reason(e); }
   const release = claim(work, 'serve', error);
@@ -64,24 +67,29 @@ export function answerQueue(work, cwd, requested, notify) {
     recordAnswer(work, q.id, answer, { cli, agent: cli === 'opencode' ? agent : undefined, status, badCites, ms: Date.now() - start });
   }
 
+  // one question per thread at a time; the slots are shared with the other reports' queues
   function pump() {
-    while (!signal.aborted && running.size < 2) {
+    while (!signal.aborted && slots.busy < slots.max) {
       const i = waiting.findIndex((q) => !running.has(q.thread || q.id));
       if (i < 0) return;
       const [q] = waiting.splice(i, 1), thread = q.thread || q.id;
       running.add(thread);
+      slots.busy++;
       run(q, thread).catch((e) => {
         error = `無法保存回答：${reason(e)}`;
         console.error(error);
       }).finally(() => {
         running.delete(thread);
         progress.delete(q.id);
+        slots.busy--;
         if (signal.aborted) {
           if (!running.size) release();
-        } else { notify(); pump(); }
+        } else notify();
+        for (const wake of [...slots.wake]) wake(); // a freed slot may start a question of any report
       });
     }
   }
+  slots.wake.add(pump);
 
   function enqueue(q) {
     if (progress.has(q.id)) throw new Error('此問題已在排隊或回答中');
@@ -110,6 +118,7 @@ export function answerQueue(work, cwd, requested, notify) {
     },
     snapshot: () => ({ ...state(work), cli, error, progress: Object.fromEntries(progress) }),
     stop() {
+      slots.wake.delete(pump);
       controller.abort();
       waiting.length = 0;
       if (!running.size) release();

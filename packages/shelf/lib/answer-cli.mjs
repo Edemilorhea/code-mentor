@@ -5,7 +5,7 @@ import path from 'node:path';
 
 const windows = process.platform === 'win32';
 export const agent = 'code-mentor-qa';
-const installHint = '無法確認 OpenCode V2 唯讀 agent code-mentor-qa，請執行 code-mentor agent install --project 後重試。';
+const installHint = '無法確認 OpenCode V2 唯讀 agent code-mentor-qa，請執行 code-mentor-shelf setup 後重試。';
 
 // Resolve npm's JS entry point instead of passing a .cmd shim through cmd.exe.
 function executable(cli) {
@@ -131,7 +131,10 @@ function invoke([bin, ...prefix], args, cwd, input, signal, onLine) {
     const abort = () => fail(signal.reason);
     signal.addEventListener('abort', abort, { once: true });
     child.on('error', () => fail(new Error('無法啟動答題工具，請確認 PATH 與專案目錄。')));
-    child.stderr.resume();
+    // keep the end of stderr: when the CLI fails, its own message is the only clue to why
+    let stderr = '';
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (d) => { stderr = (stderr + d).slice(-2000); });
     child.stdin.on('error', () => fail(new Error('無法送出問題，請確認 CLI 版本與登入狀態。')));
     child.stdin.end(input);
     child.stdout.setEncoding('utf8');
@@ -149,7 +152,10 @@ function invoke([bin, ...prefix], args, cwd, input, signal, onLine) {
     child.on('close', code => {
       signal.removeEventListener('abort', abort);
       if (failed) return;
-      if (code !== 0) return reject(new Error(`答題工具異常結束（${code}），請確認 CLI 版本、登入與工作階段。`));
+      if (code !== 0) {
+        const why = stderr.replace(/\x1b\[[0-9;]*m/g, '').trim().split(/\r?\n/).filter(Boolean).pop();
+        return reject(new Error(`答題工具異常結束（${code}）${why ? `：${why.slice(0, 200)}` : ''}。請確認 CLI 版本、登入與工作階段。`));
+      }
       resolve(buffer.trim());
     });
   });
@@ -171,8 +177,9 @@ export async function runAnswer({ cli: requested, cwd, prompt, sessionId, onProg
   try {
     if (cli === 'opencode') {
       const url = `/api/agent/${agent}?location[directory]=${encodeURIComponent(path.resolve(cwd))}`;
+      // A failed lookup is not always a missing agent (OpenCode itself may have failed): say what happened.
       const json = await invoke(command, ['api', 'get', url], cwd, '', controller.signal)
-        .catch(() => { throw controller.signal.reason || new Error(installHint); });
+        .catch((e) => { throw controller.signal.reason || new Error(`無法向 OpenCode 確認 agent code-mentor-qa（${e.message}）。若 agent 未安裝，請執行 code-mentor-shelf setup。`); });
       if (!checkAgent(JSON.parse(json))) throw new Error(installHint);
     }
     onProgress?.('正在分析問題');

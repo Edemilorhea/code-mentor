@@ -3,50 +3,22 @@ import http from 'node:http';
 import path from 'node:path';
 import { runBuild } from './run.mjs';
 import { workDir } from './collect.mjs';
-import { ask, qaDir, state as qaState } from './qa.mjs';
-import { answerQueue } from './answer-queue.mjs';
 
+// Preview while a guide is being written: one report, rebuilt on save. Reading served reports and asking about
+// them is the separate package code-mentor-shelf.
 const sendJson = (res, code, body) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); };
 
 // live reload over SSE; keeps the scroll position across reloads (the report renders lazily, so retry for ~2s)
 const LIVE = `<script>(function(){var k='cm.scroll',y=sessionStorage.getItem(k);
 if(y!=null){sessionStorage.removeItem(k);y=+y;var n=0,t=setInterval(function(){window.scrollTo(0,y);if(++n>20||Math.abs(window.scrollY-y)<2)clearInterval(t)},100)}
-var events=new EventSource('/__events'),qa=function(){window.dispatchEvent(new Event('cm-qa'))};
-events.addEventListener('qa',qa);events.onopen=qa;
+var events=new EventSource('/__events');
 events.onmessage=function(){sessionStorage.setItem(k,String(window.scrollY));location.reload()}})()</script>`;
-
-function postJson(req, res, handle) {
-  const origin = req.headers.origin, site = req.headers['sec-fetch-site'];
-  if ((origin !== undefined && origin !== `http://${req.headers.host}`) || (site && site !== 'same-origin')) {
-    return sendJson(res, 403, { error: '只接受同來源請求' });
-  }
-  if (!/^application\/json(?:\s*;\s*charset\s*=\s*(?:utf-8|"utf-8"))?$/i.test(req.headers['content-type'] || '')) {
-    return sendJson(res, 415, { error: '只接受 UTF-8 application/json' });
-  }
-  const chunks = [];
-  let bytes = 0;
-  req.on('data', (chunk) => {
-    if (res.writableEnded) return;
-    bytes += chunk.length;
-    if (bytes > 64000) return sendJson(res, 413, { error: '請求過大' });
-    chunks.push(chunk);
-  });
-  req.on('end', () => {
-    if (res.writableEnded || res.destroyed) return;
-    let body;
-    try {
-      body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)));
-      if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error();
-    } catch { return sendJson(res, 400, { error: '請傳送有效的 UTF-8 JSON 物件' }); }
-    try { sendJson(res, 200, handle(body)); }
-    catch (e) { sendJson(res, e.status || 400, { error: e.message }); }
-  });
-}
 
 const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.md': 'text/markdown; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript' };
 
 export function serve(opts, cwd) {
+  if (opts.cli != null || opts.answer != null) throw new Error('頁內問答已移到 code-mentor-shelf：npm i -g @edemilorhea/code-mentor-shelf，再執行 code-mentor-shelf open <報告資料夾>');
   // resolved once: a later collect on another branch moves .code-mentor/current but must not redirect this server
   const work = path.resolve(workDir(cwd, opts.dir));
   const out = opts.out ? path.resolve(cwd, opts.out) : work;
@@ -56,12 +28,8 @@ export function serve(opts, cwd) {
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`--port 不是有效的 port：${opts.port}`);
   const idle = opts.idle == null ? 0 : Number(opts.idle) * 1000;
   if (!Number.isFinite(idle) || idle < 0 || idle > 2147483647) throw new Error(`--idle 不是有效的秒數：${opts.idle}`);
-  const cli = opts.cli ?? 'auto';
-  if (opts.answer != null && opts.answer !== 'off') throw new Error('停用自動答題請使用 --answer off');
-  if (!['auto', 'opencode', 'claude', 'codex'].includes(cli)) throw new Error(`--cli 不是有效的 CLI：${cli}`);
   const clients = new Set(), watchers = [];
-  let err = '', timer, idleTimer, queue, stopped = false;
-  const notify = () => { for (const c of clients) c.write('event: qa\ndata: update\n\n'); };
+  let err = '', timer, idleTimer, stopped = false;
   function scheduleIdle() {
     clearTimeout(idleTimer);
     if (idle && !clients.size && !stopped) idleTimer = setTimeout(stop, idle);
@@ -75,7 +43,6 @@ export function serve(opts, cwd) {
     for (const c of clients) c.end();
     server.close();
     server.closeAllConnections?.();
-    queue?.stop();
     process.off('SIGTERM', stop);
     process.off('SIGINT', stop);
   }
@@ -122,22 +89,8 @@ export function serve(opts, cwd) {
       res.on('close', () => { clients.delete(res); scheduleIdle(); });
       return;
     }
-    if (url === '/api/qa' && req.method === 'GET') {
-      return sendJson(res, 200, { ...(queue?.snapshot() ?? qaState(work)), workDir: work, idle: idle / 1000 });
-    }
-    if ((url === '/api/ask' || url === '/api/retry') && req.method === 'POST') {
-      return postJson(req, res, (body) => {
-        if (url === '/api/retry') {
-          if (!queue) throw new Error('手動模式無法重試自動回答');
-          return queue.retry(body.id);
-        }
-        const q = ask(work, body);
-        if (queue) queue.enqueue(q);
-        else notify();
-        return q;
-      });
-      return;
-    }
+    // which report this server shows: the skill reuses a running preview only when workDir is the same report
+    if (url === '/api/serve' && req.method === 'GET') return sendJson(res, 200, { workDir: work, idle: idle / 1000 });
     if (url === '/' || url === '/index.html') {
       let html;
       try { html = fs.readFileSync(path.join(out, 'index.html'), 'utf8'); } catch { html = '<!doctype html><meta charset="utf-8"><body></body>'; }
@@ -170,19 +123,6 @@ export function serve(opts, cwd) {
     stop();
   });
   server.on('listening', () => {
-    try {
-      if (opts.answer === 'off') {
-        fs.mkdirSync(qaDir(work), { recursive: true });
-        watchers.push(fs.watch(qaDir(work), (_, name) => {
-          if (!name || name === 'answers.jsonl' || name === 'listener.json') notify();
-        }));
-      } else queue = answerQueue(work, cwd, cli, notify);
-    } catch (e) {
-      console.error(`無法啟動問答：${e.message}`);
-      process.exitCode = 1;
-      stop();
-      return;
-    }
     process.once('SIGTERM', stop);
     process.once('SIGINT', stop);
     scheduleIdle();

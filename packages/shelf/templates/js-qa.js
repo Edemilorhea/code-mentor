@@ -1,8 +1,9 @@
-// [part] js-qa.js: 頁內問答: threads, the chat window, Markdown answers, the on/off pill. Joined into the page script in JS_PARTS order (lib/build-html.mjs); all parts share one global scope.
-// ---- 頁內問答: only when the page is served by `code-mentor serve` (lib/qa.mjs). A file opened directly has no
-// server to send to, so no question UI is drawn at all and 看不懂 (copy and paste back) is the only way to ask. ----
-// A 問答 button on every station heading and every note opens a floating chat window for that spot. Each spot is one
-// conversation (thread): follow-up questions go to the same thread, so the AI reads them with the earlier ones.
+// code-mentor-shelf: 頁內問答. Added by the shelf server after the report's own script (lib/server.mjs), so it runs in
+// the report's global scope and uses its functions: h, inl, codeHtml, EXT, RULES, lsGet, lsSet, byId, VW_ST.
+// The report draws the 問答 buttons (qaBtn in code-mentor's js-reader.js) hidden; this script shows them (html.qa-on).
+// A 問答 button on every station heading, file header and note opens a floating chat window for that spot. Each spot
+// is one conversation (thread): follow-up questions go to the same thread, so the AI reads them with the earlier ones.
+// QA_BASE is this report's API prefix (/r/<id>/), set by the server just before this script.
 var QA = null, QA_SEQ = 0, QA_CUR = null, QA_SEEN = Object.create(null);
 var QA_SENDING = new Set(), QA_RETRYING = new Map();
 function qaOn() { return !!QA && QA_EN; }
@@ -28,7 +29,6 @@ function qaCtxOf(btn) {
   return { thread: qaThread('n:' + st + ':' + path + ':' + qaHash(rng + note)), station: st, path: path, side: side, line: line, to: to, note: note.slice(0, 1000),
     title: path.slice(path.lastIndexOf('/') + 1) + (rng ? ' ' + rng : ''), sub: (stTitle.trim() ? '站 ' + stTitle.trim() + '　' : '') + note.slice(0, 60) + (note.length > 60 ? '…' : '') };
 }
-function qaBtn(kind) { return '<button type="button" class="qbtn" data-qa="' + kind + '" title="在浮動視窗裡問 AI ' + (kind === 'f' ? '這個檔案' : '這一站') + '的問題，回答也顯示在視窗裡"><span class="qi" aria-hidden="true"></span><span class="qw">問答</span><span class="qc"></span></button>'; }
 // each 問答 button shows how many questions its spot has, and a dot when an answer came in while the window was closed
 function qaBadges() {
   if (!qaOn()) return;
@@ -200,7 +200,7 @@ async function qaSend() {
   if (!question) return;
   QA_SENDING.add(c.thread); c.sendFailed = false; qaRender();
   try {
-    await qaPost('/api/ask', { thread: c.thread, title: c.title, station: c.station, path: c.path, side: c.side, line: c.line, to: c.to, note: c.note, question: question });
+    await qaPost(QA_BASE + 'api/ask', { thread: c.thread, title: c.title, station: c.station, path: c.path, side: c.side, line: c.line, to: c.to, note: c.note, question: question });
     if (QA_CUR === c && ta.value === draft) { ta.value = ''; qaGrow(ta); }
     qaRefresh();
   } catch (_) { c.sendFailed = true; }
@@ -211,7 +211,7 @@ async function qaRetry(id) {
   if (!qaOn() || !c || QA.mode !== 'serve' || qaBlocked() || QA_RETRYING.has(id)) return;
   QA_RETRYING.set(id, JSON.stringify(qaAnswers()[id])); c.retryError = ''; qaRender();
   try {
-    await qaPost('/api/retry', { id: id });
+    await qaPost(QA_BASE + 'api/retry', { id: id });
     await qaRefresh();
   } catch (_) { c.retryError = '重試未送出，請再試一次。'; }
   finally { QA_RETRYING.delete(id); qaRender(); }
@@ -227,7 +227,7 @@ function qaPill() {
   // short text: the band is as narrow as the sidebar, and folded (set-min) it shows only the dot
   p.innerHTML = '<span class="qd" aria-hidden="true"></span><span class="lbl">' + (st === 'off' ? '問答關' : auto ? (QA.error ? 'AI 不可用' : '背景答題') : st === 'on' ? 'AI 在聽' : 'AI 沒在聽') + '</span>';
   p.title = (st === 'off' ? '問答已關閉。點一下打開。'
-    : (QA.error || (auto ? '問答：AI 會在背景回答。' : st === 'on' ? '問答：AI 在聽。' : '問答：AI 沒在聽，問題會先排隊；請在對話裡請 AI 開始聽（code-mentor qa wait）。'))
+    : (QA.error || (auto ? '問答：AI 會在背景回答。' : st === 'on' ? '問答：AI 在聽。' : '問答：AI 沒在聽，問題會先排隊；請在對話裡請 AI 開始聽（code-mentor-shelf qa wait）。'))
       + '\n發問：點站標題、檔案標題或說明右上角的「問答」，在浮動視窗裡問。\n點一下關閉問答。');
   p.setAttribute('aria-label', p.title);
   document.documentElement.classList.toggle('qa-on', QA_EN);
@@ -240,7 +240,7 @@ document.addEventListener('click', function (e) {
 });
 function qaRefresh() {
   var seq = ++QA_SEQ;
-  return fetch('/api/qa', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (s) {
+  return fetch(QA_BASE + 'api/qa', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (s) {
     if (seq !== QA_SEQ) return;
     QA = s; qaPill(); qaRender();
   }, function () { /* serve stopped: keep what is shown */ });
@@ -251,12 +251,12 @@ document.addEventListener('click', function (e) {
   var p = document.getElementById('qchat');
   if (p && !p.hidden && QA_CUR && QA_CUR.thread === qaCtxOf(b).thread) qaClose(); else qaOpen(b);
 }, true);
-if (/^https?:$/.test(location.protocol)) {
-  // station cards and note rows are drawn per tab and per block: give the new ones their counts
-  new MutationObserver(function (changes) {
-    if (!qaOn() || qaBadges._t || changes.every(function (m) { return m.target.matches('.qc'); })) return;
-    qaBadges._t = setTimeout(function () { qaBadges._t = 0; qaBadges(); }, 50);
-  }).observe(document.getElementById('main'), { childList: true, subtree: true });
-  window.addEventListener('cm-qa', qaRefresh);
-  qaRefresh();
-}
+// station cards and note rows are drawn per tab and per block: give the new ones their counts
+new MutationObserver(function (changes) {
+  if (!qaOn() || qaBadges._t || changes.every(function (m) { return m.target.matches('.qc'); })) return;
+  qaBadges._t = setTimeout(function () { qaBadges._t = 0; qaBadges(); }, 50);
+}).observe(document.getElementById('main'), { childList: true, subtree: true });
+// one event stream per page: the server sends `qa` when this report's questions, answers or progress change.
+// It also keeps the server alive: the server stops after every page has been closed for its idle time.
+(function () { var ev = new EventSource(QA_BASE + '__events'); ev.addEventListener('qa', qaRefresh); ev.onopen = qaRefresh; })();
+qaRefresh();

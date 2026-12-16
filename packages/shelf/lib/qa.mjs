@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-// serve and the manual qa commands share the same append-only history.
+// The shelf server and the manual qa commands share the same append-only history, kept in the report's own qa/ folder.
 const dirOf = (work) => path.join(work, 'qa');
 const Q = (work) => path.join(dirOf(work), 'questions.jsonl');
 const A = (work) => path.join(dirOf(work), 'answers.jsonl');
@@ -54,7 +54,7 @@ export function claim(work, mode, error = '') {
   } finally { fs.rmSync(tmp, { force: true }); }
   try {
     const current = owner(work);
-    if (current?.mode === 'serve') throw new Error('serve 已接管此報告的問答。要手動回答，請先停止它並以 --answer off 重啟。');
+    if (current?.mode === 'serve') throw new Error('shelf 服務已接管此報告的問答。要手動回答，請先執行 code-mentor-shelf stop，再以 code-mentor-shelf open --answer off 重開。');
     if (current?.pid || (current && mode === 'serve')) throw new Error('已有手動 AI 在聽或回答此報告。');
     writeJson(file, { mode, pid: process.pid, at: Date.now(), error });
   } finally { fs.rmSync(lock, { force: true }); }
@@ -102,7 +102,7 @@ export function answer(work, id, text) {
   if (!a) throw new Error('回答是空的');
   const release = claim(work, 'manual');
   try { recordAnswer(work, id, a); handoff(work); } finally { release(); }
-  return { text: `已回答 ${id}。還在聽就再執行：code-mentor qa wait --dir "${work}"`, ok: true };
+  return { text: `已回答 ${id}。還在聽就再執行：code-mentor-shelf qa wait --dir "${work}"`, ok: true };
 }
 
 // Each question carries its thread's earlier questions and answers, so a follow-up ("那為什麼…") can be answered.
@@ -120,8 +120,8 @@ function show(work, qs, s) {
     ].filter(Boolean).join('\n');
   }),
   `\n回答方式：先讀相關程式碼，把 Markdown 回答寫進一個暫存檔，再執行`,
-  `  code-mentor qa answer --dir "${work}" --id <問題 id> --file <暫存檔>`,
-  `全部回答完再執行 code-mentor qa wait --dir "${work}" 繼續聽（在背景執行）。`].join('\n');
+  `  code-mentor-shelf qa answer --dir "${work}" --id <問題 id> --file <暫存檔>`,
+  `全部回答完再執行 code-mentor-shelf qa wait --dir "${work}" 繼續聽（在背景執行）。`].join('\n');
 }
 
 // Finite: returns when unanswered questions exist (at once if some are already waiting) or after timeoutSec.
@@ -138,7 +138,7 @@ export function wait(work, timeoutSec) {
       if (p.length) { handoff(work); clearInterval(timer); resolve({ text: show(work, p, s), ok: true }); return; }
       if (Date.now() >= end) {
         clearInterval(timer);
-        resolve({ text: `${t} 秒內沒有新問題，已停止聽（頁面會顯示「沒有 AI 在聽」）。要繼續就再執行 code-mentor qa wait --dir "${work}"`, ok: true });
+        resolve({ text: `${t} 秒內沒有新問題，已停止聽（頁面會顯示「沒有 AI 在聽」）。要繼續就再執行 code-mentor-shelf qa wait --dir "${work}"`, ok: true });
       }
     };
     const timer = setInterval(tick, 1000);

@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadWork, resolveRef } from './collect.mjs';
+import { loadWork, resolveRef } from '@edemilorhea/code-mentor/api';
 
-const refs = new URL('../skill/code-mentor/references/', import.meta.url);
+// answer rules sent with every question (qa.md) and with a request to be taught (qa-teaching.md)
+const refs = new URL('../rules/', import.meta.url);
 const brief = /簡短|簡潔|簡答|一句話|只[說要]結論|長話短說|(?:不用|不必|不要)(?:太)?(?:詳細|深入)/;
 const teaching = /詳細|細講|講細|深入|從頭|一步一步|一步步|逐[行步段]|帶我[讀看]|為什麼要?這樣設計|拆解|看不懂|沒看懂|不明白|還是[沒不]懂|換個說法/;
 

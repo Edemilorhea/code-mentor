@@ -1,0 +1,79 @@
+/* code-mentor-shelf: styles for 頁內問答, added to a served report next to js-qa.js. The report itself (code-mentor) draws
+   the 問答 buttons hidden; js-qa.js sets html.qa-on to show them. Uses the report's design tokens (css-base.css). */
+/* 問答 button on station headings and notes: always visible (not hover-only like 看不懂), so the reader sees the page
+   can be asked; a count shows how many questions that spot has, a dot an answer not read yet */
+.qa-on .qbtn{display:inline-flex;appearance:none;align-items:center;gap:5px;border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);background:var(--accent-soft);color:var(--accent);font:500 calc(12px*var(--ui))/1 var(--font-sans);padding:4px 9px;border-radius:6px;cursor:pointer;white-space:nowrap;position:relative}
+.qbtn:hover{border-color:var(--accent)}
+.qbtn .qi{width:13px;height:11px;border:1.6px solid currentColor;border-radius:3px;position:relative;box-sizing:border-box}
+.qbtn .qi::after{content:"";position:absolute;left:2px;bottom:-4px;border:3px solid transparent;border-top-color:currentColor;border-left-color:currentColor}
+.qbtn .qc:empty{display:none}
+.qbtn .qc{min-width:16px;padding:0 4px;border-radius:8px;background:var(--accent-fill);color:var(--on-accent);font:600 calc(10.5px*var(--ui))/16px var(--font-sans);text-align:center}
+.qbtn.new::before{content:"";position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;background:var(--new);box-shadow:0 0 0 2px var(--surface)}
+/* the file header is already full of buttons: an icon (and count) only, the name is in the tooltip */
+.fh .qbtn{padding:5px 7px}.fh .qbtn .qw{display:none}
+.nb .qbtn{padding:3px 7px;margin-left:4px;font-size:calc(11.5px*var(--ui))}
+.qa-on .nb .nq{margin-left:auto}
+/* the chat window, one conversation per 問答 button. Two sizes of the same window (js: dg.qafull):
+   小視窗 sits bottom-right above the toolbar so the code stays visible; 完整 (.full) is centred over a dimmed page
+   and keeps the text in a 760px reading column (--qpad), for a long answer */
+.qmask{position:fixed;inset:0;z-index:59;background:rgba(0,0,0,.55)}
+.qmask[hidden]{display:none}
+.qchat{--qpad:16px;position:fixed;right:24px;bottom:84px;z-index:60;width:min(420px,calc(100vw - 32px));height:min(560px,calc(100vh - 140px));display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line-strong);border-radius:12px;box-shadow:0 16px 48px rgba(0,0,0,.45);font:400 calc(14px*var(--ui))/1.6 var(--font-sans);color:var(--fg)}
+.qchat.full{--qpad:max(24px,calc((100% - 760px)/2));inset:0;margin:auto;width:min(1000px,calc(100vw - 48px));height:min(85vh,calc(100vh - 48px));border-radius:16px;font-size:calc(15.5px*var(--ui));line-height:1.7}
+.qchat[hidden]{display:none}
+.qchat header{display:flex;align-items:flex-start;gap:8px;padding:12px 12px 10px 16px;border-bottom:1px solid var(--line)}
+.qchat .qt{flex:1;min-width:0;max-height:12vh;overflow-y:auto}.qchat .qt b{display:block;overflow-wrap:anywhere}
+.qchat .qt span{display:block;color:var(--muted);font-size:calc(12px*var(--ui));overflow-wrap:anywhere}
+.qchat .qclose,.qchat .qsize{appearance:none;flex:none;display:inline-flex;align-items:center;justify-content:center;border:0;background:none;color:var(--muted);font-size:16px;width:28px;height:28px;border-radius:6px;cursor:pointer}
+.qchat .qclose:hover,.qchat .qsize:hover{background:var(--sunken);color:var(--fg)}
+.qchat .qlog{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:16px var(--qpad);display:flex;flex-direction:column;gap:14px}
+.qchat.full .qlog{padding-block:28px;gap:22px}
+/* your question keeps a quiet bubble on the right; the answer has no bubble and reads like an article at full width */
+.qchat .qm{overflow-wrap:anywhere}
+.qchat .qm.me{align-self:flex-end;max-width:85%;padding:7px 14px;border-radius:16px;background:var(--sunken);border:1px solid var(--line)}
+.qchat .qm.ai.wait{color:var(--muted);font-style:italic}
+.qchat .qm.ai.wait div,.qchat .qm.ai small{display:block;margin-top:10px;color:var(--faint);font:400 calc(12px*var(--ui))/1.5 var(--font-sans)}
+.qchat .qm.ai.wait div{margin-top:4px}
+.qchat .qwarn{color:var(--decide);margin-block:8px}
+/* an answer is full Markdown (qaMd in js-qa.js) */
+.qmd>*+*{margin-top:.8em}
+.qmd h3,.qmd h4,.qmd h5{font-weight:650;line-height:1.35}.qmd>*+h3,.qmd>*+h4,.qmd>*+h5{margin-top:1.5em}
+.qmd h3{font-size:1.2em}.qmd h4{font-size:1.08em}.qmd h5{font-size:1em}
+.qmd ul,.qmd ol{padding-left:1.5em}.qmd li+li,.qmd li>ul,.qmd li>ol{margin-top:.4em}
+.qmd code{background:var(--sunken);border:1px solid var(--line);border-radius:5px;padding:.08em .35em}
+/* a 檔名:行號 cite: small and faint, so it does not break up the sentence it supports */
+.qmd code.cite{background:none;border:0;padding:0;color:var(--faint);font-size:.8em}
+.qmd .qcode{border:1px solid var(--line);border-radius:10px;background:var(--code-bg);overflow:hidden}
+.qmd .ql{padding:7px 14px 0;color:var(--faint);font:400 calc(12px*var(--ui))/1.4 var(--font-sans)}
+.qmd pre{margin:0;padding:10px 14px 12px;overflow-x:auto;font:400 calc(13px*var(--ui))/1.6 var(--font-mono)}
+.qmd pre code{background:none;border:0;padding:0;font-size:inherit;white-space:pre;overflow-wrap:normal}
+.qmd .qtbl{overflow-x:auto}
+.qmd table{width:100%;border-collapse:collapse;font-size:.95em}
+.qmd th,.qmd td{text-align:left;vertical-align:top;padding:8px 14px 8px 0;border-bottom:1px solid var(--line)}
+.qmd th{font-weight:650;white-space:nowrap;border-bottom-color:var(--line-strong)}
+.qmd blockquote{margin-inline:0;padding-left:12px;border-left:3px solid var(--line-strong);color:var(--muted)}
+.qmd hr{border:0;border-top:1px solid var(--line)}
+.qchat .qretry{appearance:none;margin-top:6px;padding:3px 10px;border-radius:6px;border:1px solid var(--line-strong);background:var(--surface);color:var(--fg);font:inherit;cursor:pointer}
+.qchat .qretry:hover{border-color:var(--accent-fill)}
+.qchat .qempty{color:var(--faint);margin:auto 0;text-align:center;font-size:calc(13px*var(--ui))}
+/* the input: one rounded box holding the text and the send button; it grows with the text (qaGrow) */
+.qchat footer{padding:8px var(--qpad) 14px}
+.qchat .qbox{display:flex;gap:8px;align-items:flex-end;padding:6px 6px 6px 14px;background:var(--bg);border:1px solid var(--line-strong);border-radius:16px}
+.qchat .qbox:focus-within{border-color:var(--accent-fill)}
+.qchat textarea{flex:1;min-width:0;resize:none;max-height:200px;font:inherit;color:var(--fg);background:none;border:0;outline:none;padding:5px 0}
+.qchat .qsend{appearance:none;flex:none;border:0;border-radius:10px;padding:8px 14px;background:var(--accent-fill);color:var(--on-accent);font:600 calc(13px*var(--ui))/1 var(--font-sans);cursor:pointer}
+.qchat .qsend:disabled{opacity:.5;cursor:default}
+.qchat .qhint:empty{display:none}
+.qchat .qhint{padding:6px 4px 0;color:var(--decide);font-size:calc(12px*var(--ui));overflow-wrap:anywhere;max-height:12vh;overflow-y:auto}
+.qap{appearance:none;display:inline-flex;align-items:center;gap:6px;font:500 calc(12.5px*var(--ui))/1.3 var(--font-sans);padding:4px 10px;border-radius:999px;border:1px solid;cursor:pointer;white-space:nowrap}
+.qap:hover{filter:brightness(1.15)}
+.qap.off{color:var(--faint);background:var(--surface);border-color:var(--line-strong)}
+.qap.off .qd{background:none;border:1.6px solid currentColor;box-sizing:border-box;position:relative}
+.qap.off .qd::after{content:"";position:absolute;left:50%;top:-3px;width:1.6px;height:12px;background:currentColor;transform:translateX(-50%) rotate(45deg)}
+.qap .qd{width:8px;height:8px;border-radius:50%;background:currentColor}
+.qap.idle .qd{background:none;border:1.6px solid currentColor;box-sizing:border-box}
+.qap.on{color:var(--new);background:var(--new-soft);border-color:color-mix(in srgb,var(--new) 40%,transparent)}
+.qap.idle{color:var(--decide);background:var(--decide-soft);border-color:color-mix(in srgb,var(--decide) 40%,transparent)}
+/* folded settings band (set-min): icons only, so the status is just its dot */
+.set-min .qap,.toc-off .qap{padding:0;width:34px;height:34px;justify-content:center;border-radius:8px}
+@media(max-width:1159.98px){.qap{padding:0;width:34px;height:34px;justify-content:center;border-radius:8px}}

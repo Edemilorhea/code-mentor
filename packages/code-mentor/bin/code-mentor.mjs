@@ -2,10 +2,7 @@
 import { runCollect, runShow, runCheck, runBuild } from '../lib/run.mjs';
 import { createInterface } from 'node:readline/promises';
 import { SKILL, AGENT, TARGETS, install, setup, detected, parseTargets } from '../lib/install.mjs';
-import fs from 'node:fs';
 import { serve } from '../lib/serve.mjs';
-import { workDir } from '../lib/collect.mjs';
-import { wait as qaWait, answer as qaAnswer } from '../lib/qa.mjs';
 import { promptHelp } from '../lib/prompt-help.mjs';
 
 function emit(r) { console.log(r.text); if (!r.ok) process.exitCode = 1; }
@@ -20,10 +17,9 @@ const USAGE = `code-mentor — 把 git diff 或一個模組的完整程式，轉
                                          （--stations：只列這幾站與它們引用的檔案的訊息；平行寫站的寫手用）
   code-mentor build [--dir <dir>] [--out <dir>] [--draft] [--force]
                                          （--draft：還沒寫的站不算錯誤，報告頂端標「草稿」；給確認功能總覽用）
-  code-mentor serve [--dir <dir>] [--port <n>] [--out <dir>] [--cli auto|opencode|claude|codex] [--answer off] [--idle <秒>]
-    本機預覽，預設有問題才呼叫 AI（auto 依序找 OpenCode、Claude Code、Codex）。--idle 設定沒有頁面連線多久後停止。
-  code-mentor qa wait [--dir <dir>] [--timeout <秒>]   （serve --answer off 手動問答：收到問題就結束，預設最多 1800 秒）
-  code-mentor qa answer --id <問題 id> --file <回答.md> [--dir <dir>]   （把回答送回頁面）
+  code-mentor serve [--dir <dir>] [--port <n>] [--out <dir>] [--idle <秒>]
+    寫導讀時的本機預覽：存檔就自動重建。--idle 設定沒有頁面連線多久後停止。
+    讀完成的報告、在頁面上問 AI：另裝 @edemilorhea/code-mentor-shelf。
   code-mentor setup [--target opencode,claude,codex | --all] [--project]
                                          （選擇要裝到哪些 AI 工具；不帶參數時會詢問）
   code-mentor skill install [--project]  （只裝 OpenCode／Codex 共用的 skill）
@@ -62,20 +58,11 @@ async function main() {
     case 'check': emit(runCheck(process.cwd(), opts.dir, opts.stations)); break;
     case 'build': emit(runBuild(opts, process.cwd())); break;
     case 'serve': serve(opts, process.cwd()); break;
-    case 'qa': {
-      const work = workDir(process.cwd(), opts.dir);
-      if (pos[0] === 'wait') emit(await qaWait(work, opts.timeout));
-      else if (pos[0] === 'answer') {
-        if (!opts.id || !opts.file) throw new Error('用法：code-mentor qa answer --id <問題 id> --file <回答.md> [--dir <dir>]');
-        emit(qaAnswer(work, opts.id, fs.readFileSync(opts.file, 'utf8')));
-      } else throw new Error('用法：code-mentor qa wait [--dir <dir>] [--timeout <秒>] | qa answer --id <id> --file <回答.md> [--dir <dir>]');
-      break;
-    }
+    case 'qa': throw new Error('頁內問答已移到 code-mentor-shelf：npm i -g @edemilorhea/code-mentor-shelf，再用 code-mentor-shelf qa wait／qa answer');
     case 'agent': {
       if (pos[0] === 'path') { console.log(AGENT); break; }
       if (pos[0] !== 'install') throw new Error('用法：code-mentor agent install [--project] | agent path');
       console.log(install('agent', opts.project));
-      console.log(install('qa', opts.project));
       break;
     }
     case 'skill': {

@@ -1,0 +1,41 @@
+{
+  "name": "@edemilorhea/code-mentor-shelf",
+  "version": "0.1.0",
+  "description": "code-mentor 報告的本機閱讀服務：一台服務管理所有報告，並在頁面上直接問 AI",
+  "type": "module",
+  "bin": {
+    "code-mentor-shelf": "bin/shelf.mjs"
+  },
+  "scripts": {
+    "selftest": "node lib/selftest.mjs"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "templates",
+    "rules",
+    "agent"
+  ],
+  "dependencies": {
+    "@edemilorhea/code-mentor": "^0.1.124"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Edemilorhea/code-mentor.git",
+    "directory": "packages/shelf"
+  },
+  "homepage": "https://github.com/Edemilorhea/code-mentor/tree/main/packages/shelf#readme",
+  "keywords": [
+    "code-mentor",
+    "walkthrough",
+    "ai",
+    "opencode",
+    "claude-code",
+    "codex"
+  ],
+  "author": "Edemilorhea"
+}

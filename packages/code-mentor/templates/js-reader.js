@@ -18,6 +18,10 @@ function noteRef(btn) {
   return '看不懂：報告 ' + (G.workDir || '（未記錄，請告訴 AI 報告資料夾）') + '（' + scope + '）\n'
     + where + ' ' + (f ? f.path : '') + ' ' + btn.dataset.q + (gist ? '\n說明開頭：「' + gist + '」' : '');
 }
+// ---- 問答 mount points: the button is drawn on every station heading, file header and note, with the spot it stands
+// for in its data. This package has no question UI: the button stays hidden (css-reader.css) until a reading service
+// (code-mentor-shelf) adds its own script, which shows it (html.qa-on) and handles the click. ----
+function qaBtn(kind) { return '<button type="button" class="qbtn" data-qa="' + kind + '" title="在浮動視窗裡問 AI ' + (kind === 'f' ? '這個檔案' : '這一站') + '的問題，回答也顯示在視窗裡"><span class="qi" aria-hidden="true"></span><span class="qw">問答</span><span class="qc"></span></button>'; }
 function copyText(s, done) {
   function legacy() {
     var ta = document.createElement('textarea'); ta.value = s; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
