@@ -3,16 +3,18 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { runBuild, rootOf, viewerStamp } from '@edemilorhea/code-mentor/api';
+import { baseCss, runBuild, rootOf, viewerStamp } from '@edemilorhea/code-mentor/api';
 import { ask, qaDir, state as qaState } from './qa.mjs';
 import { answerQueue, pool } from './answer-queue.mjs';
-import { HOME, LOCK, REPORTS, STATE, VERSION, alive, readJson, reportDir, reportId, writeJson } from './home.mjs';
+import { HOME, LOCK, STATE, VERSION, alive, readJson, reportDir, reportId, writeJson } from './home.mjs';
+import { openLibrary } from './library.mjs';
 
 const T = (name) => fs.readFileSync(new URL(`../templates/${name}`, import.meta.url), 'utf8');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.md': 'text/markdown; charset=utf-8', '.css': 'text/css' };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const sendJson = (res, code, body) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); };
 
+// POST, PATCH and DELETE: same-origin JSON only, so another site open in the browser cannot change the shelf
 function postJson(req, res, handle) {
   const origin = req.headers.origin, site = req.headers['sec-fetch-site'];
   if ((origin !== undefined && origin !== `http://${req.headers.host}`) || (site && site !== 'same-origin')) return sendJson(res, 403, { error: '只接受同來源請求' });
@@ -67,15 +69,25 @@ export function startServer(opts = {}) {
   // 0: any free port (the selftest uses it); the real one is read when listening
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error(`--port 不是有效的 port：${opts.port}`);
   takeLock();
+  let lib;
+  try { lib = openLibrary(); } catch (e) { fs.rmSync(LOCK, { force: true }); throw e; }
+  lib.scan(true);
+  // automatic versions need time to pass (content unchanged for 2 minutes), not a visit to the home page
+  const scanTimer = setInterval(() => { try { lib.scan(); } catch (e) { console.error(`掃描失敗：${e.message}`); } }, 60000);
+  scanTimer.unref();
 
   const slots = pool(2), reports = new Map(), clients = new Set();
   let idleTimer, stopped = false;
-  const qaCss = T('css-qa.css'), qaJs = T('js-qa.js');
+  const qaCss = T('css-qa.css'), qaJs = T('js-qa.js'), homeHtml = T('home.html');
 
-  // a report the server knows: its folder, the project root the AI reads from, and its question queue
+  // a report the server answers questions for: its folder, the project root the AI reads from, its question queue.
+  // Opening a report also puts its project on the shelf, unless a folder the user added already covers it.
   function attach(dirArg) {
     const dir = reportDir(dirArg), id = reportId(dir);
     if (reports.has(id)) return reports.get(id);
+    const projectRoot = path.resolve(dir, '../../../..');
+    if (!lib.covered(projectRoot)) lib.addFolder(projectRoot, 'open', 0);
+    if (!lib.report(id)) lib.scan(true);
     const r = { id, dir, root: rootOf(dir) || path.resolve(dir, '../../../..'), queue: null, watcher: null, error: '' };
     const notify = () => { for (const c of clients) if (c.id === id) c.res.write('event: qa\ndata: update\n\n'); };
     try {
@@ -86,9 +98,20 @@ export function startServer(opts = {}) {
     } catch (e) { r.error = e.message; } // e.g. a manual `qa wait` already owns this report: the page shows why
     r.notify = notify;
     reports.set(id, r);
-    const known = readJson(REPORTS, []).filter((d) => d !== dir);
-    writeJson(REPORTS, [dir, ...known].slice(0, 200));
     return r;
+  }
+  // a report found by the scan is opened by its id alone, also after the server restarted
+  function known(id) {
+    const cur = reports.get(id);
+    if (cur) {
+      if (fs.existsSync(path.join(cur.dir, 'guide.json'))) return cur;
+      // the folder went away while the server ran: stop its questions, the saved versions take over
+      cur.queue?.stop(); cur.watcher?.close();
+      reports.delete(id);
+      return null;
+    }
+    const row = lib.report(id);
+    return row && fs.existsSync(path.join(row.dir, 'guide.json')) ? attach(row.dir) : null;
   }
 
   function scheduleIdle() {
@@ -99,7 +122,9 @@ export function startServer(opts = {}) {
     if (stopped) return;
     stopped = true;
     clearTimeout(idleTimer);
+    clearInterval(scanTimer);
     for (const r of reports.values()) { r.queue?.stop(); r.watcher?.close(); }
+    try { lib.close(); } catch { /* already closed */ }
     for (const c of clients) c.res.end();
     server.close();
     server.closeAllConnections?.();
@@ -109,43 +134,56 @@ export function startServer(opts = {}) {
     process.off('SIGINT', stop);
   }
 
+  // Insert before </body>: an optional bar at the top, and the 問答 script when questions can be asked.
+  function inject(html, { bar = '', tone = 'risk', qa = null }) {
+    // a pill floating over the empty band above the title, so it never covers the report's side bar or toolbar
+    const top = bar ? `<div class="shelf-bar ${tone}">${bar}</div><style>.shelf-bar{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:60;max-width:min(760px,calc(100vw - 32px));padding:5px 14px;border-radius:99px;font:500 12.5px/1.5 var(--font-sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.shelf-bar.risk{background:var(--risk);color:#fff;white-space:normal;border-radius:10px}.shelf-bar.ver{background:var(--decide-soft);color:var(--decide);border:1px solid color-mix(in srgb,var(--decide) 35%,transparent)}.shelf-bar a{color:inherit}</style>` : '';
+    // the report's own script ran first; js-qa.js uses its functions (h, inl, lsGet, …) from the same global scope
+    const add = qa ? `<style>${qaCss}</style><script>var QA_BASE=${JSON.stringify(qa)};\n${qaJs}</script>` : '';
+    const b = html.indexOf('<body'), open = b < 0 ? -1 : html.indexOf('>', b);
+    if (open >= 0) html = html.slice(0, open + 1) + top + html.slice(open + 1);
+    const i = html.lastIndexOf('</body>');
+    return i < 0 ? html + add : html.slice(0, i) + add + html.slice(i);
+  }
+  function sendHtml(res, html) {
+    res.writeHead(200, { 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-store' });
+    res.end(html);
+  }
+
   function reportPage(r, res) {
-    let banner = '';
+    let bar = '';
     if (stale(r.dir)) {
-      try { runBuild({ dir: r.dir, draft: true, force: true }, r.root); } catch (e) { banner = `build 失敗（顯示的是上一次成功的版本）：${e.message}`; }
+      try { runBuild({ dir: r.dir, draft: true, force: true }, r.root); } catch (e) { bar = `build 失敗（顯示的是上一次成功的版本）：${esc(e.message)}`; }
     }
     let html;
     try { html = fs.readFileSync(path.join(r.dir, 'index.html'), 'utf8'); } catch { html = '<!doctype html><meta charset="utf-8"><body></body>'; }
-    const bar = banner ? `<div style="position:fixed;top:0;left:0;right:0;z-index:999;background:#b91c1c;color:#fff;padding:8px 16px;font:13px/1.5 monospace;white-space:pre-wrap">${esc(banner)}</div>` : '';
-    // the report's own script ran first; js-qa.js uses its functions (h, inl, lsGet, …) from the same global scope
-    const add = `${bar}<style>${qaCss}</style><script>var QA_BASE=${JSON.stringify(`/r/${r.id}/`)};\n${qaJs}</script>`;
-    const i = html.lastIndexOf('</body>');
-    res.writeHead(200, { 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-store' });
-    res.end(i < 0 ? html + add : html.slice(0, i) + add + html.slice(i));
+    lib.opened(r.id);
+    sendHtml(res, inject(html, { bar, qa: `/r/${r.id}/` }));
+  }
+
+  // A saved version: the page as it was built then. 問答 only while the folder is still there (the AI reads the
+  // current code, so the bar says so).
+  function versionPage(id, no, res) {
+    const v = lib.versionPage(id, no), live = !!known(id);
+    const when = new Date(v.created_at).toLocaleString('zh-TW', { hour12: false });
+    const bar = `書架保存的版本：第 ${v.no} 版${v.final ? `・完成版${v.label ? `：${esc(v.label)}` : ''}` : v.label ? `・${esc(v.label)}` : ''}・${esc(when)}${v.checked ? '' : '・草稿'}`
+      + (live ? `　<a href="/r/${id}/">看目前的報告</a>・問答讀的是目前的程式碼` : '・報告資料夾已不在，問答關閉');
+    lib.opened(id);
+    sendHtml(res, inject(v.html, { bar, tone: 'ver', qa: live ? `/r/${id}/` : null }));
   }
 
   function home(res) {
-    const list = readJson(REPORTS, []).map((dir) => {
-      try {
-        const g = JSON.parse(fs.readFileSync(path.join(dir, 'guide.json'), 'utf8'));
-        const project = path.basename(path.resolve(dir, '../../../..'));
-        return `<li><a href="/open?dir=${encodeURIComponent(dir)}">${esc(g.title || path.basename(dir))}</a><small>${esc(project)} · ${esc(path.basename(dir))}${reports.has(reportId(dir)) ? ' · 開啟中' : ''}</small></li>`;
-      } catch { return ''; }
-    }).filter(Boolean);
-    res.writeHead(200, { 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-store' });
-    res.end(`<!doctype html><html lang="zh-Hant-TW"><meta charset="utf-8"><title>code-mentor 書架</title><style>
-body{margin:0;background:#09090b;color:#e4e4e7;font:15px/1.6 system-ui,sans-serif}main{max-width:820px;margin:48px auto;padding:0 24px}
-h1{font-size:22px;margin:0 0 4px}p{color:#a1a1aa;margin:0 0 24px}ul{list-style:none;padding:0;margin:0}li{padding:12px 0;border-top:1px solid #27272a}
-a{color:#93c5fd;text-decoration:none;font-weight:600}a:hover{text-decoration:underline}small{display:block;color:#71717a}</style>
-<main><h1>code-mentor 書架</h1><p>${esc(VERSION)} · 用 <code>code-mentor-shelf open &lt;報告資料夾&gt;</code> 加入報告</p>
-<ul>${list.join('') || '<li>還沒有報告。</li>'}</ul></main></html>`);
+    lib.scan();
+    // the report's colour tokens, so the shelf and the reports look the same in dark and light
+    sendHtml(res, homeHtml.replace('/*BASE*/', () => baseCss()).replace('<!--VERSION-->', esc(VERSION)));
   }
 
   const server = http.createServer((req, res) => {
     const host = req.headers.host;
     if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) return sendJson(res, 403, { error: '只接受本機 Host' });
-    let url, query;
-    try { const u = new URL(req.url || '/', 'http://x'); url = decodeURIComponent(u.pathname); query = u.searchParams; } catch { return sendJson(res, 400, { error: '無效的 URL' }); }
+    let url;
+    try { url = decodeURIComponent(new URL(req.url || '/', 'http://x').pathname); } catch { return sendJson(res, 400, { error: '無效的 URL' }); }
 
     if (url === '/' && req.method === 'GET') return home(res);
     if (url === '/api/shelf' && req.method === 'GET') {
@@ -153,16 +191,50 @@ a{color:#93c5fd;text-decoration:none;font-weight:600}a:hover{text-decoration:und
         reports: [...reports.values()].map((r) => ({ id: r.id, dir: r.dir, url: `/r/${r.id}/`, pages: [...clients].filter((c) => c.id === r.id).length, error: r.error })) });
     }
     if (url === '/api/open' && req.method === 'POST') return postJson(req, res, (body) => { const r = attach(body.dir); return { id: r.id, url: `/r/${r.id}/`, error: r.error }; });
-    if (url === '/api/stop' && req.method === 'POST') return postJson(req, res, () => { setImmediate(stop); return { stopping: true }; });
-    // from the home page: a link cannot POST, so /open?dir= registers and redirects (same report folder rule)
-    if (url === '/open' && req.method === 'GET') {
-      try { const r = attach(query.get('dir') || ''); res.writeHead(302, { Location: `/r/${r.id}/` }); return res.end(); } catch (e) { return sendJson(res, 400, { error: e.message }); }
+    if (url === '/api/library' && req.method === 'GET') { lib.scan(); return sendJson(res, 200, lib.list()); }
+    if (url === '/api/folders' && req.method === 'POST') {
+      return postJson(req, res, (body) => {
+        const f = lib.addFolder(body.path, 'home', body.depth ?? 2);
+        lib.scan(true);
+        const l = lib.list(), projects = l.projects.filter((p) => p.folder_id === f.id && !p.missing_since);
+        return { folder: f, projects: projects.length, reports: l.reports.filter((r) => projects.some((p) => p.id === r.project_id)).length };
+      });
     }
+    const fm = /^\/api\/folders\/(\d+)$/.exec(url);
+    if (fm && req.method === 'DELETE') return postJson(req, res, () => { lib.removeFolder(fm[1]); return { removed: true }; });
+    if (fm && req.method === 'PATCH') return postJson(req, res, (body) => { lib.setDepth(fm[1], body.depth); lib.scan(true); return { depth: Number(body.depth) }; });
+    if (url === '/api/stop' && req.method === 'POST') return postJson(req, res, () => { setImmediate(stop); return { stopping: true }; });
 
     const m = /^\/r\/([0-9a-f]{10})(\/.*)$/.exec(url);
-    const r = m && reports.get(m[1]);
-    if (!r) { res.writeHead(404); return res.end('not found：這份報告還沒在服務中開啟，請執行 code-mentor-shelf open <報告資料夾>'); }
-    const sub = m[2];
+    if (!m) { res.writeHead(404); return res.end('not found'); }
+    const id = m[1], sub = m[2];
+    if (!lib.report(id) && !reports.has(id)) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('書架上沒有這份報告。在書架首頁加入它所在的資料夾，或執行 code-mentor-shelf open <報告資料夾>'); }
+
+    // versions: listed, saved, marked final, opened. They work whether or not the folder still exists.
+    if (sub === '/versions' && req.method === 'GET') return sendJson(res, 200, { versions: lib.versions(id) });
+    if (sub === '/versions' && req.method === 'POST') return postJson(req, res, () => lib.saveVersion(id, 'manual'));
+    const vm = /^\/versions\/(\d+)$/.exec(sub);
+    if (vm && req.method === 'PATCH') return postJson(req, res, (body) => { lib.updateVersion(id, vm[1], body); return { ok: true }; });
+    if (vm && req.method === 'DELETE') return postJson(req, res, () => { lib.deleteVersion(id, vm[1]); return { ok: true }; });
+    const pm = /^\/v\/(\d+)(\/.*)$/.exec(sub);
+    if (pm && req.method === 'GET') {
+      try {
+        if (pm[2] === '/' || pm[2] === '/index.html') return versionPage(id, pm[1], res);
+        const data = lib.versionFile(id, pm[1], pm[2].slice(1));
+        if (!data) { res.writeHead(404); return res.end('not found'); }
+        res.writeHead(200, { 'Content-Type': TYPES[path.extname(pm[2]).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+        return res.end(data);
+      } catch (e) { res.writeHead(e.status || 500, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end(e.message); }
+    }
+
+    const r = known(id);
+    if (!r) {
+      // the folder is gone: the final version, otherwise the newest one
+      const no = lib.fallback(id);
+      if ((sub === '/' || sub === '/index.html') && no != null) { res.writeHead(302, { Location: `/r/${id}/v/${no}/` }); return res.end(); }
+      res.writeHead(410, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end(`找不到報告資料夾，書架上也沒有這份報告的保存版本：${lib.report(id)?.dir ?? ''}`);
+    }
     if (sub === '/__events' && req.method === 'GET') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
       res.write(': ok\n\n');

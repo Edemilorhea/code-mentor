@@ -58,7 +58,8 @@ async function running() {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function start(opts) {
   fs.mkdirSync(HOME, { recursive: true });
-  const args = [fileURLToPath(new URL('./shelf.mjs', import.meta.url)), 'serve'];
+  // node:sqlite prints an ExperimentalWarning on Node 22; it means nothing to the user, the log stays readable without it
+  const args = ['--disable-warning=ExperimentalWarning', fileURLToPath(new URL('./shelf.mjs', import.meta.url)), 'serve'];
   for (const k of ['cli', 'answer', 'idle', 'port']) if (opts[k] != null) args.push(`--${k}`, String(opts[k]));
   const log = fs.openSync(LOG, 'a');
   // detached with no console: the server outlives this command and the AI session that ran it

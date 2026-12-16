@@ -26,6 +26,103 @@ assert.match(reportId(rep), /^[0-9a-f]{10}$/, 'report id is 10 hex characters');
 assert.equal(reportId(rep), reportId(path.resolve(rep)), 'the same folder keeps its id');
 if (process.platform === 'win32') assert.equal(reportId(rep.toUpperCase()), reportId(rep), 'Windows: case does not change the id');
 
+// ---- the library (shelf.db) with a fake clock, check and build: no real report needed ----
+{
+  const { openLibrary, KEEP_AUTO, STABLE_MS } = await import('./library.mjs');
+  const { REPORTS } = await import('./home.mjs');
+  const area = path.join(tmp, 'area'), rpt = (proj, name) => path.join(area, proj, '.code-mentor', 'output', 'docs', name);
+  const mk = (dir, title) => {
+    fs.mkdirSync(path.join(dir, 'diagrams'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'guide.json'), JSON.stringify({ title, depth: '導讀' }));
+    fs.writeFileSync(path.join(dir, 'diff.json'), JSON.stringify({ source: { mode: 'branch', head: `feature/${title}` }, files: [] }));
+    fs.writeFileSync(path.join(dir, 'diagrams', 'p1.svg'), '<svg/>');
+  };
+  const a = rpt('A', 'a-111111'), b = rpt(path.join('grp', 'B'), 'b-222222'), deep = rpt(path.join('x', 'y', 'C'), 'c-333333');
+  mk(a, 'A'); mk(b, 'B'); mk(deep, 'C');
+  fs.mkdirSync(path.join(area, 'node_modules', 'D', '.code-mentor', 'output', 'docs', 'd-1'), { recursive: true });
+  // an old shelf-reports.json is imported once
+  fs.mkdirSync(path.dirname(REPORTS), { recursive: true });
+  fs.writeFileSync(REPORTS, JSON.stringify([a]));
+  let t = 1_000_000, ok = true, builds = 0;
+  const file = path.join(tmp, 'lib.db');
+  let lib = openLibrary(file, { now: () => t, check: () => ok, build: () => { builds++; return Buffer.from('<html><body>page</body></html>'); } });
+  assert.equal(lib.list().folders.length, 1, 'shelf-reports.json: its project becomes a folder');
+  assert.ok(fs.existsSync(`${REPORTS}.imported`) && !fs.existsSync(REPORTS), 'and the old file is kept as .imported');
+  assert.throws(() => lib.addFolder('relative/path'), /完整的資料夾路徑/, 'a relative path is refused');
+  assert.throws(() => lib.addFolder(path.join(area, 'nope')), /找不到/, 'a missing folder is refused');
+  lib.addFolder(area);
+  lib.scan(true);
+  let l = lib.list();
+  assert.deepEqual(l.folders.map((f) => f.added_by), ['home'], 'the imported folder is dropped once an added folder covers it');
+  assert.deepEqual(l.projects.map((p) => p.name).sort(), ['A', 'B'], 'depth 2 finds A and grp/B, not x/y/C, never node_modules');
+  assert.equal(l.reports.find((r) => r.dir === a).source, 'feature/A', 'card fields come from guide.json and diff.json');
+
+  // automatic versions: finished (check ok), new content, and unchanged for STABLE_MS
+  const idA = l.reports.find((r) => r.dir === a).id;
+  assert.equal(lib.versions(idA).length, 0, 'no version before the content has been stable');
+  t += STABLE_MS; lib.scan(true);
+  assert.equal(lib.versions(idA).length, 1, 'stable and finished: one automatic version');
+  for (let i = 0; i < 4; i++) { t += STABLE_MS; lib.scan(true); }
+  assert.equal(lib.versions(idA).length, 1, 'unchanged content never adds a version');
+  fs.writeFileSync(path.join(a, 'guide.json'), JSON.stringify({ title: 'A2', depth: '導讀' }));
+  ok = false; t += 1000; lib.scan(true); t += STABLE_MS; lib.scan(true);
+  assert.equal(lib.versions(idA).length, 1, 'check fails (a draft): no automatic version');
+  assert.equal(lib.saveVersion(idA).no, 2, 'a draft can still be saved by hand');
+  assert.equal(lib.versions(idA)[0].checked, 0, 'and is marked as not checked');
+  assert.equal(lib.saveVersion(idA).duplicate, true, 'saving the same content again adds nothing');
+
+  // one final version per report; it cannot be deleted while it is final
+  lib.updateVersion(idA, 1, { final: true, label: '交給 PM' });
+  lib.updateVersion(idA, 2, { final: true });
+  assert.deepEqual(lib.versions(idA).map((v) => v.final), [1, 0], 'marking another final unmarks the first');
+  assert.throws(() => lib.deleteVersion(idA, 2), /完成版不能刪除/, 'the final version cannot be deleted');
+  assert.equal(lib.fallback(idA), 2, 'the folder is gone: the final version is shown');
+
+  // at most KEEP_AUTO automatic versions; final, labelled and manual ones are never pruned
+  ok = true;
+  for (let i = 0; i < KEEP_AUTO + 3; i++) {
+    fs.writeFileSync(path.join(a, 'guide.json'), JSON.stringify({ title: `A${i + 3}`, depth: '導讀' }));
+    t += 1000; lib.scan(true); t += STABLE_MS; lib.scan(true);
+  }
+  const vs = lib.versions(idA);
+  assert.equal(vs.filter((v) => v.trigger === 'auto' && !v.final && !v.label).length, KEEP_AUTO, `at most ${KEEP_AUTO} plain automatic versions`);
+  assert.ok(vs.some((v) => v.no === 1) && vs.some((v) => v.no === 2), 'the labelled v1 and the final manual v2 survive');
+  assert.equal(Buffer.from(lib.versionFile(idA, 2, 'diagrams/p1.svg')).toString('utf8'), '<svg/>', 'diagrams are saved with the version');
+  assert.match(lib.versionPage(idA, 2).html, /page/, 'the page is saved with the version');
+
+  // a version is all or nothing: a build that fails leaves no row
+  const before = lib.versions(idA).length;
+  lib.close();
+  lib = openLibrary(file, { now: () => t, check: () => true, build: () => { throw new Error('build broke'); } });
+  fs.writeFileSync(path.join(a, 'guide.json'), JSON.stringify({ title: 'broken', depth: '導讀' }));
+  t += 1000; lib.scan(true);
+  assert.throws(() => lib.saveVersion(idA), /build broke/, 'the failing build is reported');
+  assert.equal(lib.versions(idA).length, before, 'and no half version is left behind');
+
+  // a folder that disappears is marked, not dropped; it comes back when the folder returns
+  fs.renameSync(path.join(area, 'A'), path.join(area, 'A-moved'));
+  t += 20000; lib.scan(true);
+  l = lib.list();
+  assert.ok(l.projects.find((p) => p.name === 'A').missing_since, 'a moved project is marked missing');
+  assert.ok(l.reports.find((r) => r.id === idA).missing_since, 'and so is its report, which stays listed');
+  fs.renameSync(path.join(area, 'A-moved'), path.join(area, 'A'));
+  t += 20000; lib.scan(true);
+  assert.equal(lib.list().reports.find((r) => r.id === idA).missing_since, null, 'moved back: no longer missing');
+
+  // removing a folder forgets what only it found, except reports with saved versions; no file is deleted
+  const areaFolder = lib.list().folders.find((f) => f.path === area);
+  lib.removeFolder(areaFolder.id);
+  l = lib.list();
+  assert.deepEqual(l.reports.map((r) => r.id).sort(), [idA, reportId(b)].sort(), 'reports with versions stay (A and B were auto-saved)');
+  assert.equal(l.projects.length, 2, 'projects without any kept report are forgotten');
+  assert.ok(fs.existsSync(path.join(a, 'guide.json')) && fs.existsSync(path.join(b, 'guide.json')), 'no report file is deleted');
+  lib.close();
+  // reopening: the schema is not created twice, the data is kept
+  lib = openLibrary(file, { now: () => t, check: () => true, build: () => Buffer.from('x') });
+  assert.equal(lib.versions(idA).length, before, 'reopened: versions are kept');
+  lib.close();
+}
+
 // only one server: a second `serve` refuses while the first holds the lock
 const bin = fileURLToPath(new URL('../bin/shelf.mjs', import.meta.url));
 const run = (args) => new Promise((resolve) => {

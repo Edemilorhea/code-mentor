@@ -7,7 +7,7 @@
     "code-mentor-shelf": "bin/shelf.mjs"
   },
   "scripts": {
-    "selftest": "node lib/selftest.mjs"
+    "selftest": "node --disable-warning=ExperimentalWarning lib/selftest.mjs"
   },
   "files": [
     "bin",
@@ -20,7 +20,7 @@
     "@edemilorhea/code-mentor": "^0.1.124"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22.13"
   },
   "license": "MIT",
   "repository": {

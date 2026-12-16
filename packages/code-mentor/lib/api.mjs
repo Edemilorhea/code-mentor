@@ -4,8 +4,11 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export { workDir, loadWork, resolveRef } from './collect.mjs';
-export { runBuild } from './run.mjs';
+export { runBuild, runCheck } from './run.mjs';
 export { rootOf } from './check.mjs';
+
+// The viewer's design tokens (colours, fonts, light theme), for pages that should look like a report.
+export function baseCss() { return fs.readFileSync(fileURLToPath(new URL('../templates/css-base.css', import.meta.url)), 'utf8'); }
 
 // The newest change to the viewer (page templates and the code that assembles them). A report whose index.html is
 // older was built by an earlier viewer and should be built again before it is shown.
