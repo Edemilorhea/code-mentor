@@ -17,7 +17,7 @@ function render() {
     BLOCKS.length = 0; if (lgOff) lgOff(); closePeek();
     var v = tab === 'overview' ? viewOverview() : tab === 'spine' ? viewSpine() : tab === 'files' ? viewFiles() : tab === 'tables' ? viewTables() : tab === 'logic' ? viewLogic() : viewScenario();
     var ct = document.getElementById('content'); ct.innerHTML = ''; ct.appendChild(v.node); linkStations(ct);
-    $toc.innerHTML = v.toc; cur = tab; spyOn = null; fitErs();
+    $toc.innerHTML = v.toc; cur = tab; spyOn = null; spyRead = null; fitErs();
     Array.prototype.forEach.call(document.querySelectorAll('.tabs a'), function (a) { a.classList.toggle('on', a.dataset.t === tab); });
     var fs = document.getElementById('fsort'); if (fs) { fs.value = FSORT; fs.onchange = function () { FSORT = fs.value; lsSet('dg.fsort', FSORT); cur = null; render(); }; }
   }
@@ -85,23 +85,33 @@ document.addEventListener('click', function (e) {
 });
 // ---- sidebar follows the reading position: the link of the section at the top of the screen lights up ----
 function tocTarget(a) { return document.getElementById(a.dataset.jump || (a.dataset.file ? 'file-' + a.dataset.file : '')); }
-var spyRaf = 0, spyOn = null;
+var spyRaf = 0, spyOn = null, spyRead = null;
 function spy() {
   spyRaf = 0;
-  var tb = document.querySelector('.tabbar'), y = (tb ? tb.offsetHeight : 0) + 24, on = null, best = -Infinity, last = null;
+  var tb = document.querySelector('.tabbar'), y = (tb ? tb.offsetHeight : 0) + 24, on = null, best = -Infinity, last = null, seen = [];
   var atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
   Array.prototype.forEach.call($toc.querySelectorAll('a'), function (a) {
     var el = tocTarget(a); if (!el || !el.offsetParent || !a.offsetParent) return; // skip folded folders
-    var top = el.getBoundingClientRect().top; last = a;
+    var top = el.getBoundingClientRect().top; last = a; seen.push(a);
     if (top <= y && top > best) { best = top; on = a; }
   });
-  if (atEnd && last) on = last; // the last section may be too short to reach the top
+  // reading position moved to another station: open its group, fold the groups left behind (依情境). The folded
+  // stations below are one line each, so at the end of the page their headings can never reach the reading line.
+  // There the station after the one being read opens, so scrolling on goes into it; not the last station, which
+  // opened while station 1 was still being read and broke the order.
+  var read = on;
+  if (atEnd && on && cur === 'scenario' && /^s-/.test(on.dataset.jump || '')) {
+    var g0 = GROUP_OF[on.dataset.jump.slice(2)];
+    for (var i = seen.indexOf(on) + 1; i < seen.length; i++) {
+      var j = seen[i].dataset.jump || ''; if (/^s-/.test(j) && GROUP_OF[j.slice(2)] !== g0) { read = seen[i]; break; }
+    }
+  }
+  if (read !== spyRead) { spyRead = read; if (cur === 'scenario' && read && /^s-/.test(read.dataset.jump || '')) autoGroup(read.dataset.jump.slice(2)); }
+  if (atEnd && last) on = last; // the last section may be too short to reach the top: light it, but only in the sidebar
   if (on === spyOn) return;
   if (spyOn) spyOn.classList.remove('on');
   spyOn = on; if (!on) return;
   on.classList.add('on');
-  // reading position moved to another station: open its group, fold the groups left behind (依情境)
-  if (cur === 'scenario' && /^s-/.test(on.dataset.jump || '')) autoGroup(on.dataset.jump.slice(2));
   // keep the lit link inside the sidebar's own scroll area, clear of the bottom-left controls
   var r = on.getBoundingClientRect(), t = $toc.getBoundingClientRect();
   if (r.top < t.top + 40 || r.bottom > t.bottom - 140) $toc.scrollTop += r.top - t.top - t.height / 3;

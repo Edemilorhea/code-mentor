@@ -120,15 +120,24 @@ function keepAnchor(el, fn) {
   if (el) { var d = el.getBoundingClientRect().top - t0; if (Math.abs(d) > 1) window.scrollBy(0, d); }
 }
 function openGroupOf(sid) { var g = GROUP_OF[sid]; if (g) setGroup(g, true, false); }
-// the reader reached station `sid`: open its group, close the groups that are out of view
+// What the reader is looking at: the page element in the middle of the screen. Auto-fold keeps this one still.
+// Anchoring the station that opens instead pushed the reader's text away: going up from the start of station 2 opened
+// station 1 above it, and the screen jumped to station 1's heading (3000+ px away) instead of showing its last lines.
+function readingAnchor(fallback) {
+  var m = $main.getBoundingClientRect(), el = document.elementFromPoint(m.left + m.width / 2, window.innerHeight / 2);
+  return el && $main.contains(el) ? el : fallback;
+}
+// the reader reached station `sid`: open its group, close the groups that are out of view.
+// The text being read stays where it is on screen: open first, then close only groups that are off screen.
 function autoGroup(sid) {
   var g = GROUP_OF[sid]; if (!g) return;
   if (!STFOLD) { eachSg(g, function (el) { el.classList.remove('shut'); }); return; }
   if (g === ACTIVE && !groupShut(g)) return;
   ACTIVE = g;
   var tb = document.querySelector('.tabbar'), top = tb ? tb.getBoundingClientRect().bottom : 0;
-  keepAnchor(cardOf(sid), function () {
-    setGroup(g, true, false);
+  var anchor = readingAnchor(cardOf(sid));
+  keepAnchor(anchor, function () { setGroup(g, true, false); });
+  keepAnchor(anchor, function () {
     Object.keys(GROUPS).forEach(function (o) {
       var ids = GROUPS[o]; if (o === g || ids.some(function (id) { return TOUCH[id]; }) || groupShut(o)) return;
       var a = cardOf(ids[0]), z = cardOf(ids[ids.length - 1]);
