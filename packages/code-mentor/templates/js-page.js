@@ -105,8 +105,9 @@ document.addEventListener('click', function (e) {
   var t = e.target.closest && e.target.closest('[data-sz]'); if (!t) return;
   var d = +t.dataset.d;
   var k = t.dataset.sz;
-  if (k === 'ui') setUi(d ? UI + d * 0.05 : 1); else if (k === 'noteop') setNoteOp(d ? NOTEOP + d * 0.1 : 1); else setCodeFs(d ? CODEFS + d : 14);
-  t.parentNode.querySelector('.v').textContent = k === 'ui' ? Math.round(UI * 100) + '%' : k === 'noteop' ? Math.round(NOTEOP * 100) + '%' : CODEFS + 'px';
+  if (k === 'ui') setUi(d ? UI + d * 0.05 : 1); else if (k === 'noteop') setNoteOp(d ? NOTEOP + d * 0.1 : 1);
+  else if (k === 'notew') setNoteW(d ? NOTEW + d * 10 : NOTEW_DEF); else setCodeFs(d ? CODEFS + d : 14);
+  t.parentNode.querySelector('.v').textContent = k === 'ui' ? Math.round(UI * 100) + '%' : k === 'noteop' ? Math.round(NOTEOP * 100) + '%' : k === 'notew' ? NOTEW + ' 字' : CODEFS + 'px';
 });
 // the 預設收合 list stays open across panel re-renders while the page is open
 var FR_OPEN = false;
@@ -123,6 +124,7 @@ function panelHtml() {
     + '<div class="sz kset" title="程式碼中間的說明：顯示＝全部展開；收合＝只留標題，滑鼠移上去展開；隱藏＝不顯示。快捷鍵 i 依序切換。記在這個瀏覽器。"><span>顯示方式</span><span class="ctl" role="group" aria-label="說明區塊顯示方式">'
     + NOTE_MODES.map(function (m) { return '<button type="button" data-notes="' + m + '" aria-pressed="' + (NOTES === m) + '">' + NOTE_NAME[m] + '</button>'; }).join('') + '</span></div>'
     + sz('noteop', '透明度', Math.round(NOTEOP * 100) + '%', '說明區塊的不透明度，30%～100%；滑鼠移上去時恢復 100%')
+    + sz('notew', '每行字數', NOTEW + ' 字', '說明文字一行最多幾個字（中文字），超過就換行，30～200，每次 10。點數字還原 ' + NOTEW_DEF + ' 字。程式碼不受影響')
     + '<div class="ph">文字大小</div>'
     + sz('ui', '介面文字', Math.round(UI * 100) + '%', '標題、說明、側欄、按鈕；不含程式碼')
     + sz('code', '所有程式碼', CODEFS + 'px', '一次調整所有 diff 的字級；工具列的 A− A+ 只調整單一檔案')

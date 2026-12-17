@@ -152,7 +152,7 @@ var KEYSET = lsGet('dg.keys', '') === 'vim' ? 'vim' : 'std', setKeys = function 
     NKSW.forEach(function (k) {
       var a = 'nk-' + k, el = q('[data-tb=' + a + ']'), off = NKOFF.indexOf(k) >= 0, ch = KL[k].charAt(0);
       lab(a, ch, ch); el.classList.toggle('off', off); el.setAttribute('aria-pressed', String(!off));
-      el.title = '「' + KL[k] + '」說明：' + (off ? '已關，隱藏 ' + hiddenNotes(k) + ' 則（行號左邊的徽章點一下可打開）' : '顯示中') + '。點一下開／關' + keyTip(a) + '\n按 v 在「全部」和上次的組合之間切換；問題、風險一律顯示';
+      el.title = '「' + KL[k] + '」說明：' + (off ? '已關，隱藏 ' + hiddenNotes(k) + ' 則（行號左邊的徽章點一下可打開）' : '顯示中') + '。點一下開／關' + keyTip(a) + '\n按 v：全部顯示時全部關掉，其他情況全部顯示。只看一種＝先按 v 再按那一種；問題、風險一律顯示';
     });
     lab('u20', '↑20', '↑'); lab('uall', '↑全部', '⇈'); lab('d20', '↓20', '↓'); lab('dall', '↓全部', '⇊');
     lab('c20', '收回20', '−'); lab('call', '全部收回', '⊖');
@@ -365,7 +365,8 @@ var KEYSET = lsGet('dg.keys', '') === 'vim' ? 'vim' : 'std', setKeys = function 
     K('nk-how', '顯示', '開／關「' + KL.how + '」說明', '2', null, function () { toggleNk('how'); update(); }),
     K('nk-why', '顯示', '開／關「為什麼」說明（含好處）', '3', null, function () { toggleNk('why'); update(); }),
     K('nk-syntax', '顯示', '開／關「語法／用法」說明', '4', null, function () { toggleNk('syntax'); update(); }),
-    K('nkall', '顯示', '說明種類：全部 ↔ 上次的組合', 'v', null, function () { flipNk(); update(); }),
+    K('nk-info', '顯示', '開／關「說明」（沒有分類的說明）', '5', null, function () { toggleNk('info'); update(); }),
+    K('nkall', '顯示', '說明種類：全部顯示 → 全部關掉；其他情況 → 全部顯示', 'v', null, function () { flipNk(); update(); }),
     K('u20', '顯示', '展開上方摺疊 20 行', 'u'),
     K('uall', '顯示', '展開上方整段摺疊', 'U'),
     K('d20', '顯示', '展開下方摺疊 20 行', 'd'),

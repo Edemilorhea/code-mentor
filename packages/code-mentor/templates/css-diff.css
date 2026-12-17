@@ -109,21 +109,21 @@ table.df td.nt:hover,table.df td.nt:focus-within{opacity:1}
 .notes-peek table.df td.nt .nb:not(:hover):not(:focus-within)>:not(.nk){display:none}
 .notes-peek table.df td.nt .nb:not(:hover):not(:focus-within)>.nk::after{content:"… 移上去看說明";margin-left:8px;font:400 var(--fs-xs)/1 var(--font-sans);letter-spacing:0;text-transform:none;color:var(--faint)}
 .notes-peek table.df td.nt{padding-block:3px}
-/* 說明種類 (html.nkoff-<kind>, dg.nkoff): a switched-off kind's code notes are not shown; 好處 follows 為什麼, 說明 (no
-   kind) shows only while every kind is on (.nkf = some kind off); 問題 and 風險 always show; station callouts are not
-   touched. A note row left with nothing to show gets .nkx (js-diff.js nkRows). A hidden note leaves a badge (.nbd) in
-   the line-number gutter of its code line; clicking it opens those notes (.open on the note, .on on the badge). */
+/* 說明種類 (html.nkoff-<kind>, dg.nkoff): a switched-off kind's code notes are not shown; 好處 follows 為什麼, 說明 is
+   a note with no kind; 問題 and 風險 always show; station callouts are not touched. A note row left with nothing to show
+   gets .nkx (js-diff.js nkRows). A hidden note leaves a badge (.nbd) in the line-number gutter of its code line;
+   clicking it opens those notes (.open on the note, .on on the badge). */
 .nkoff-what table.df td.nt .nb.nk-what:not(.open),.nkoff-how table.df td.nt .nb.nk-how:not(.open),
 .nkoff-why table.df td.nt .nb:is(.nk-why,.nk-good):not(.open),.nkoff-syntax table.df td.nt .nb.nk-syntax:not(.open),
-.nkf table.df td.nt .nb.nk-info:not(.open){display:none}
+.nkoff-info table.df td.nt .nb.nk-info:not(.open){display:none}
 table.df tr.nrow.nkx{display:none}
 table.df td.no .nbg{float:left;display:flex;gap:2px;height:100%;align-items:center}
 .nbd{display:none;appearance:none;border:1px solid var(--c,var(--line-strong));background:var(--surface);color:var(--c,var(--fg));border-radius:4px;padding:0 2px;font:600 10px/14px var(--font-sans);cursor:pointer;opacity:.85}
 .nbd:hover,.nbd.on{opacity:1;background:var(--c,var(--accent-fill));color:var(--bg)}
-.nkoff-what .nbd.k-what,.nkoff-how .nbd.k-how,.nkoff-why .nbd:is(.k-why,.k-good),.nkoff-syntax .nbd.k-syntax,.nkf .nbd.k-info{display:inline-block}
+.nkoff-what .nbd.k-what,.nkoff-how .nbd.k-how,.nkoff-why .nbd:is(.k-why,.k-good),.nkoff-syntax .nbd.k-syntax,.nkoff-info .nbd.k-info{display:inline-block}
 .nbd.k-what,.dg-tb .nk-what{--c:color-mix(in srgb,var(--new) 55%,var(--accent) 45%)}.nbd.k-how,.dg-tb .nk-how{--c:color-mix(in srgb,var(--accent) 50%,var(--decide) 50%)}
-.nbd.k-syntax,.dg-tb .nk-syntax{--c:color-mix(in srgb,var(--decide) 50%,var(--risk) 50%)}.nbd.k-why,.dg-tb .nk-why{--c:var(--accent-fill)}.nbd.k-good{--c:var(--new)}.nbd.k-info{--c:var(--faint)}
-/* toolbar letters 改 怎 為 語: lit while that kind shows, dim and struck through while it is off */
+.nbd.k-syntax,.dg-tb .nk-syntax{--c:color-mix(in srgb,var(--decide) 50%,var(--risk) 50%)}.nbd.k-why,.dg-tb .nk-why{--c:var(--accent-fill)}.nbd.k-good{--c:var(--new)}.nbd.k-info,.dg-tb .nk-info{--c:var(--muted)}
+/* toolbar letters 改 怎 為 語 說: lit while that kind shows, dim and struck through while it is off */
 .dg-tb .nks{display:inline-flex;gap:2px}
 .dg-tb .nks button{color:var(--c);font-weight:600;min-width:24px}
 .dg-tb .nks button.off{color:var(--faint);opacity:.55;text-decoration:line-through}
@@ -136,7 +136,7 @@ table.df td.nt .nk{font:600 var(--fs-xs)/1.6 var(--font-mono);letter-spacing:.06
 .nk-syntax,.callout.syntax{--c:color-mix(in srgb,var(--decide) 50%,var(--risk) 50%);--cs:color-mix(in srgb,var(--decide-soft) 50%,var(--risk-soft) 50%)}
 .nk-why{--c:var(--accent-fill)}.nk-good{--c:var(--new)}.nk-risk{--c:var(--decide)}.nk-bug{--c:var(--risk)}.nk-info{--c:var(--faint)}
 .badge{display:inline-grid;place-items:center;width:18px;height:18px;margin-right:6px;border-radius:50%;background:var(--accent-fill);color:var(--on-accent);font:700 calc(11px*var(--ui))/1 var(--font-sans);vertical-align:1px}
-.nt .md{display:inline-block;vertical-align:top}.nt .xref{margin-left:6px;font-size:calc(13px*var(--ui));cursor:pointer}
+.nt .md{display:inline-block;vertical-align:top;max-width:var(--note-w,90em)}.nt .xref{margin-left:6px;font-size:calc(13px*var(--ui));cursor:pointer}
 /* syntax + intraline word diff */
 .tk-kw{color:var(--c-kw)}.tk-str{color:var(--c-str)}.tk-com{color:var(--c-com);font-style:italic}.tk-num{color:var(--c-num)}.tk-type{color:var(--c-fn)}.tk-attr{color:var(--c-attr)}
 .wa{background:var(--add-word);border-radius:2px}.wd{background:var(--del-word);border-radius:2px}

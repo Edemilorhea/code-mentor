@@ -411,29 +411,33 @@ function setCodeFs(v) {
 var NOTE_MODES = ['show', 'peek', 'hide'], NOTE_NAME = { show: '顯示', peek: '收合', hide: '隱藏' };
 var NOTES = NOTE_MODES.indexOf(lsGet('dg.notes', '')) > 0 ? lsGet('dg.notes', '') : 'show';
 var NOTEOP = Math.min(1, Math.max(0.3, parseFloat(lsGet('dg.noteop', '')) || 1));
+// NOTEW: how many characters a line of note text may hold before it wraps (a CJK character is about 1em wide), so a
+// note never runs the full width of a wide code block. A setting in the panel (dg.notew), NOTEW_DEF when unset.
+var NOTEW_DEF = 90, NOTEW = Math.min(200, Math.max(30, parseInt(lsGet('dg.notew', ''), 10) || NOTEW_DEF));
 function applyNotes() {
   var r = document.documentElement;
   r.classList.toggle('notes-peek', NOTES === 'peek'); r.classList.toggle('notes-hide', NOTES === 'hide');
   r.style.setProperty('--note-op', String(NOTEOP));
+  r.style.setProperty('--note-w', NOTEW + 'em');
 }
+function setNoteW(v) { NOTEW = Math.min(200, Math.max(30, v)); lsSet('dg.notew', NOTEW === NOTEW_DEF ? '' : String(NOTEW)); applyNotes(); window.dispatchEvent(new Event('resize')); }
 applyNotes();
 function setNotes(m) {
   NOTES = NOTE_MODES.indexOf(m) >= 0 ? m : 'show'; lsSet('dg.notes', NOTES === 'show' ? '' : NOTES);
   applyNotes(); window.dispatchEvent(new Event('resize'));
 }
 function cycleNotes() { setNotes(NOTE_MODES[(NOTE_MODES.indexOf(NOTES) + 1) % NOTE_MODES.length]); }
-// Which kinds of code note to show (page-wide, side window too). Each of 改了什麼／怎麼改／為什麼／語法 is switched on
-// or off by itself (keys 1–4, or its toolbar letter); v flips between showing every kind and the last chosen set.
-// 好處 follows 為什麼; 說明 (no kind) shows only while every kind is on; 問題 and 風險 always show. Station callouts are
-// never filtered. Applied by CSS through html.nkoff-<kind>, so no block is rebuilt. dg.nkoff = kinds switched off,
-// dg.nklast = the set v goes back to.
-var NKSW = ['what', 'how', 'why', 'syntax'];
+// Which kinds of code note to show (page-wide, side window too). Each of 改了什麼／怎麼改／為什麼／語法／說明 is
+// switched on or off by itself (keys 1–5, or its toolbar letter). v: everything shown → everything hidden; anything
+// else → everything shown. So one kind alone is v then its number, and v always gets back to the full view.
+// 好處 follows 為什麼; 說明 is a note with no kind (or kind info); 問題 and 風險 always show. Station callouts are
+// never filtered. Applied by CSS through html.nkoff-<kind>, so no block is rebuilt. dg.nkoff = kinds switched off.
+var NKSW = ['what', 'how', 'why', 'syntax', 'info'];
 function nkList(v) { return String(v || '').split(',').filter(function (k) { return NKSW.indexOf(k) >= 0; }); }
-var NKOFF = nkList(lsGet('dg.nkoff', '')), NKLAST = nkList(lsGet('dg.nklast', ''));
+var NKOFF = nkList(lsGet('dg.nkoff', ''));
 function applyNkind() {
   var r = document.documentElement;
   NKSW.forEach(function (k) { r.classList.toggle('nkoff-' + k, NKOFF.indexOf(k) >= 0); });
-  r.classList.toggle('nkf', NKOFF.length > 0);
   nkRows(document);
 }
 // a note row whose notes are all hidden goes too, so the code above and below it joins up
@@ -446,12 +450,11 @@ function nkRows(root) {
 }
 function setNkoff(list) {
   NKOFF = NKSW.filter(function (k) { return list.indexOf(k) >= 0; });
-  if (NKOFF.length) NKLAST = NKOFF.slice();
-  lsSet('dg.nkoff', NKOFF.join(',')); lsSet('dg.nklast', NKLAST.join(','));
+  lsSet('dg.nkoff', NKOFF.join(','));
   applyNkind(); window.dispatchEvent(new Event('resize'));
 }
 function toggleNk(k) { setNkoff(NKOFF.indexOf(k) >= 0 ? NKOFF.filter(function (x) { return x !== k; }) : NKOFF.concat(k)); }
-function flipNk() { setNkoff(NKOFF.length ? [] : NKLAST); }
+function flipNk() { setNkoff(NKOFF.length ? [] : NKSW); }
 applyNkind();
 // a gutter badge: open or close the hidden notes it stands for (they sit in the note rows of the same card)
 document.addEventListener('click', function (e) {
