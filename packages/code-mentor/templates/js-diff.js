@@ -475,12 +475,12 @@ function mkBlock(ref, notes, opts) {
   var r = resolve(ref); if (!r) return null;
   var f = r.file, g = (D.guideFiles || {})[f.path] || (G.files || {})[f.path] || {}, d = document.createElement('div');
   d.className = 'blk'; d.dataset.file = f.id; d.dataset.hunk = r.hunk ? r.hunk.id : ''; d._scope = opts && opts.hunks || (r.hunk ? [r.hunk.id] : null); d._notes = notes || []; d._gaps = {}; d._ov = null; d._fv = null; d._unfold = {}; d._hunkClosed = {}; d._selectedHunk = null;
-  var open = (opts && opts.forceOpen) || !(f.generated || FOLD_ROLES[roleOf(f)]);
-  d.dataset.open = open ? '1' : '0';
+  var seen = vwFileHas(f), open = (opts && opts.forceOpen) || !(f.generated || FOLD_ROLES[roleOf(f)] || seen); // vwFileHas: 已看 (js-reader.js)
+  d.dataset.open = open ? '1' : '0'; d.classList.toggle('vwd', seen);
   var tags = (f.generated && roleOf(f) !== '產生檔' ? '<span class="flag">產生檔</span>' : '') + (f.large ? '<span class="flag">' + (MOD ? '大檔案' : '大修改') + '</span>' : '') + (f._fmt && f._fmt === f.additions + f.deletions ? '<span class="flag">僅格式化</span>' : '');
   var stat = MOD ? '<span class="st">' + (f.loc || 0) + ' 行</span>' : '<span class="st">' + h(f.status) + '</span><span class="add">+' + f.additions + '</span><span class="del">−' + f.deletions + '</span>';
   d.innerHTML = '<div class="fh">' + roleTag(f) + '<span class="p">' + h(f.path) + (r.hunk ? ' <span class="st">' + h(r.hunk.id) + '</span>' : '') + '</span>' + stat + tags
-    + '<span class="sp"></span>' + qaBtn('f') + '<a href="#files/' + f.id + '" data-nohead="1">依檔案檢視</a><button type="button" class="pk" data-peek="' + h(f.id) + '" title="在右側視窗看整個檔案與全部說明（核心＋細部），不離開目前頁面">側窗</button><button type="button" class="tg"></button><button type="button" class="fv"></button><button type="button" class="fd">' + (open ? '收合' : '展開') + '</button></div>'
+    + '<span class="sp"></span>' + qaBtn('f') + '<a href="#files/' + f.id + '" data-nohead="1">依檔案檢視</a><button type="button" class="pk" data-peek="' + h(f.id) + '" title="在右側視窗看整個檔案與全部說明（核心＋細部），不離開目前頁面">側窗</button><button type="button" class="tg"></button><button type="button" class="fv"></button><button type="button" class="fd">' + (open ? '收合' : '展開') + '</button>' + vwFileBox(f) + '</div>'
     // what the file is and what it is for: whole-file views only (side window, files tab), not every station snippet
     + (opts && opts.forceOpen && g.purpose ? '<div class="fpur"><b>這個檔案：</b>' + inl(g.purpose) + '</div>' : '')
     + (f.generated && (g.explain || g.summary) ? '<div class="explain">' + (g.summary ? '<b>' + inl(g.summary) + '</b>' : '') + md(g.explain) + '</div>' : '')
@@ -514,7 +514,7 @@ function mkBlock(ref, notes, opts) {
   }
   d.toggle = toggle;
   fh.addEventListener('click', function (e) {
-    var t = e.target; if (t.tagName === 'A' || (t.tagName === 'BUTTON' && t !== fd)) return;
+    var t = e.target; if (t.tagName === 'A' || (t.tagName === 'BUTTON' && t !== fd) || t.closest('.vwk')) return;
     toggle();
   });
   tg.addEventListener('click', function () { d._ov = modeOf(d) === 'sbs' ? 'inline' : 'sbs'; if (d.dataset.open !== '1') setOpen(true); else fillBlock(d); });

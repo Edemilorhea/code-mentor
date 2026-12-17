@@ -17,6 +17,9 @@
 .vwk input{margin:0;accent-color:var(--new)}
 .vwk:has(input:checked){color:var(--new);border-color:color-mix(in srgb,var(--new) 45%,transparent);background:var(--new-soft)}
 .card.fold:has(.vwk input:checked)>.prose>h3{opacity:.62}
+/* 已看 on a file header: after the fold button; a file marked 已看 has its path dimmed */
+.fh .vwk{margin-left:0;padding:4px 9px}
+.blk.vwd>.fh .p{opacity:.6}
 .dg-toc a.st.vw{color:var(--faint)}
 .dg-toc a.st.vw .tn::after{content:" ✓";color:var(--new)}
 .vwp{margin:0 12px 8px;font:500 calc(12px*var(--ui))/1.3 var(--font-sans);color:var(--muted)}

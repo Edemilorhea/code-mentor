@@ -48,15 +48,13 @@ var VW_KEY = 'dg.vw.' + (G.workDir || location.pathname), VW_KEEP = /^https?:$/.
 var VW = (function () { if (!VW_KEEP) return {}; try { return JSON.parse(lsGet(VW_KEY, '{}')) || {}; } catch (e) { return {}; } })();
 var VW_ST = {}; (G.scenarios || []).forEach(function (sc) { (sc.stations || []).forEach(function (s) { VW_ST[s.id] = s; }); });
 var VW_FP = {};
+function vwHash(t) { var x = 5381; for (var i = 0; i < t.length; i++) x = ((x << 5) + x + t.charCodeAt(i)) | 0; return (x >>> 0).toString(36); }
+function vwCode(f, hunks) { var t = f.path + '\n'; hunks.forEach(function (hk) { hk.lines.forEach(function (l) { t += l.t + l.s + '\n'; }); }); return t; }
 function vwFp(id) {
   if (VW_FP[id]) return VW_FP[id];
-  var s = VW_ST[id], t = '', x = 5381;
-  ((s && s.hunks) || []).forEach(function (ref) {
-    var r = resolve(ref); if (!r) return;
-    t += r.file.path + '\n'; (r.hunk ? [r.hunk] : r.file.hunks).forEach(function (hk) { hk.lines.forEach(function (l) { t += l.t + l.s + '\n'; }); });
-  });
-  for (var i = 0; i < t.length; i++) x = ((x << 5) + x + t.charCodeAt(i)) | 0;
-  return (VW_FP[id] = (x >>> 0).toString(36));
+  var s = VW_ST[id], t = '';
+  ((s && s.hunks) || []).forEach(function (ref) { var r = resolve(ref); if (r) t += vwCode(r.file, r.hunk ? [r.hunk] : r.file.hunks); });
+  return (VW_FP[id] = vwHash(t));
 }
 function vwHas(id) { return VW[id] != null && VW[id] === vwFp(id); }
 function vwChanged(id) { return VW[id] != null && VW[id] !== vwFp(id); }
@@ -79,4 +77,30 @@ function vwSet(id, on) {
   var p = document.getElementById('vwp'); if (p) p.outerHTML = vwProgress();
   spySoon();
 }
-document.addEventListener('change', function (e) { var k = e.target.dataset && e.target.dataset.vw; if (k) vwSet(k, e.target.checked); });
+// 已看 for a whole file: same store and fingerprint rule as a station, under the key 'f:' + path (so it does not count
+// in the station progress). A file marked 已看 is folded in every station card and starts folded when drawn again;
+// 依檔案 and the side window open it anyway, because the reader asked for that file. c toggles it for the current file.
+function vwFileFp(f) { return VW_FP['f:' + f.id] || (VW_FP['f:' + f.id] = vwHash(vwCode(f, f.hunks))); }
+function vwFileHas(f) { var v = VW['f:' + f.path]; return v != null && v === vwFileFp(f); }
+function vwFileBox(f) {
+  var v = VW['f:' + f.path];
+  return '<label class="vwk" title="標成已看：這個檔案在每一站都收合（快捷鍵 c）"><input type="checkbox" data-vwf="' + h(f.id) + '"' + (vwFileHas(f) ? ' checked' : '') + '>已看</label>'
+    + (v != null && v !== vwFileFp(f) ? '<span class="chip unverified" title="你標成已看之後，這個檔案的程式碼又改了">看過後有變更</span>' : '');
+}
+function vwFileSet(fid, on) {
+  var f = byId[fid]; if (!f) return;
+  if (on) VW['f:' + f.path] = vwFileFp(f); else delete VW['f:' + f.path];
+  if (VW_KEEP) lsSet(VW_KEY, JSON.stringify(VW));
+  document.querySelectorAll('.blk[data-file="' + fid + '"]').forEach(function (b) {
+    var ck = b.querySelector('[data-vwf]'); if (ck) ck.checked = on;
+    var chg = b.querySelector('.fh .chip.unverified'); if (chg) chg.remove();
+    b.classList.toggle('vwd', on);
+    if (on && b.dataset.open === '1') b.keepTop(function () { b.setOpen(false); });
+    else if (!on && b.dataset.open !== '1') b.setOpen(true);
+  });
+  window.dispatchEvent(new Event('resize'));
+}
+document.addEventListener('change', function (e) {
+  var d = e.target.dataset || {};
+  if (d.vw) vwSet(d.vw, e.target.checked); else if (d.vwf) vwFileSet(d.vwf, e.target.checked);
+});

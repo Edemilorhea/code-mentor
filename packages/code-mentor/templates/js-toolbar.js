@@ -46,7 +46,7 @@ var KEYSET = lsGet('dg.keys', '') === 'vim' ? 'vim' : 'std', setKeys = function 
     return '站 ' + (n ? n.textContent + ' ' : '') + t;
   }
   var CODE = ['peek', 'mode', 'full', 'wrap', 'u20', 'uall', 'd20', 'dall', 'c20', 'call', 'fs-', 'fsv', 'fs+'];
-  // The hunk that x, u, d and c act on: the one chosen with ] / [ / x while it is still on screen,
+  // The hunk that x, u, d and r act on: the one chosen with ] / [ / x while it is still on screen,
   // else the hunk header nearest above the reading line, else the first one. Null when the card has no hunk headers.
   function targetHunk(b) {
     var bs = b.querySelectorAll('button[data-hunk-toggle]'); if (!bs.length) return null;
@@ -352,6 +352,13 @@ var KEYSET = lsGet('dg.keys', '') === 'vim' ? 'vim' : 'std', setKeys = function 
     K('hprev', '檔案與區塊', '上一個區塊', '[', null, function () { jumpHunk(-1); }),
     K('hunk', '檔案與區塊', '收合／展開區塊', 'x', null, function () { toggleHunk(); }),
     K('open', '檔案與區塊', '收合／展開檔案（對準站標題時：這一站）', 'o'),
+    // c = check: the 已看 box of the current file, or of the station when the current target is a station heading
+    K('seen', '檔案與區塊', '已看／取消已看：目前的檔案（對準站標題時：這一站）', 'c', null, function () {
+      if (!cur) return false;
+      if (!cur.closest('.dg-peek')) pinned = cur; // folding it must not hand "current" to a neighbour: c again undoes
+      if (isSt(cur)) { var id = cur.id.slice(2); vwSet(id, !vwHas(id)); } else vwFileSet(cur.dataset.file, !vwFileHas(byId[cur.dataset.file]));
+      update();
+    }),
     K('peek', '檔案與區塊', '開／關側窗', 'p'),
     K('peekMax', '檔案與區塊', '最大化／還原側窗', 'P', null, function () { return togglePeekMax(); }),
     K('tb', '檔案與區塊', '顯示／收合工具列', 't', null, function () { setOff(!OFF); }),
@@ -371,8 +378,9 @@ var KEYSET = lsGet('dg.keys', '') === 'vim' ? 'vim' : 'std', setKeys = function 
     K('uall', '顯示', '展開上方整段摺疊', 'U'),
     K('d20', '顯示', '展開下方摺疊 20 行', 'd'),
     K('dall', '顯示', '展開下方整段摺疊', 'D'),
-    K('c20', '顯示', '收回離畫面中央最近的一段展開', 'c'),
-    K('call', '顯示', '這個檔案所有展開的行全部收回', 'C'),
+    // r = retract (c is 已看)
+    K('c20', '顯示', '收回離畫面中央最近的一段展開', 'r'),
+    K('call', '顯示', '這個檔案所有展開的行全部收回', 'R'),
     K('fs-', '顯示', '這個檔案的程式碼字變小', '-'),
     K('fs+', '顯示', '這個檔案的程式碼字變大', ['=', '+']),
     K('fsv', '顯示', '這個檔案的程式碼字級還原 14px', '0'),
