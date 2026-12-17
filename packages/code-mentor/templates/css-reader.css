@@ -20,6 +20,11 @@
 /* 已看 on a file header: after the fold button; a file marked 已看 has its path dimmed */
 .fh .vwk{margin-left:0;padding:4px 9px}
 .blk.vwd>.fh .p{opacity:.6}
+/* 依檔案: the row keeps the box at its end; a file marked 已看 is dimmed and its sidebar link ticked like a station */
+.frow .vwk{margin-left:auto;padding:3px 9px}
+.frow.vwd>:not(.vwk){opacity:.6}
+.dg-toc a[data-file].vw{color:var(--faint)}
+.dg-toc a[data-file].vw::after{content:" ✓";color:var(--new)}
 .dg-toc a.st.vw{color:var(--faint)}
 .dg-toc a.st.vw .tn::after{content:" ✓";color:var(--new)}
 .vwp{margin:0 12px 8px;font:500 calc(12px*var(--ui))/1.3 var(--font-sans);color:var(--muted)}

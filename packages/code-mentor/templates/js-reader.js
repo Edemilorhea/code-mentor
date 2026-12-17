@@ -91,6 +91,13 @@ function vwFileSet(fid, on) {
   var f = byId[fid]; if (!f) return;
   if (on) VW['f:' + f.path] = vwFileFp(f); else delete VW['f:' + f.path];
   if (VW_KEEP) lsSet(VW_KEY, JSON.stringify(VW));
+  // 依檔案: the file's row and its sidebar link
+  document.querySelectorAll('#file-' + fid + '>.frow').forEach(function (r) {
+    r.classList.toggle('vwd', on);
+    var ck = r.querySelector('[data-vwf]'); if (ck) ck.checked = on;
+    var chg = r.querySelector('.chip.unverified'); if (chg) chg.remove();
+  });
+  document.querySelectorAll('.dg-toc a[data-file="' + fid + '"]').forEach(function (a) { a.classList.toggle('vw', on); });
   document.querySelectorAll('.blk[data-file="' + fid + '"]').forEach(function (b) {
     var ck = b.querySelector('[data-vwf]'); if (ck) ck.checked = on;
     var chg = b.querySelector('.fh .chip.unverified'); if (chg) chg.remove();

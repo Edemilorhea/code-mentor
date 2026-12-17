@@ -19,16 +19,17 @@ function viewFiles() {
     var wrap = document.createElement('div'); wrap.id = 'file-' + f.id;
     var tot = f.additions + f.deletions, w = Math.max(6, Math.round(90 * tot / max)), aw = tot ? Math.round(100 * f.additions / tot) : 0;
     var flags = (f.generated ? '<span class="flag">產生檔</span>' : '') + (f.large ? '<span class="flag">' + (MOD ? '大檔案' : '大修改') + '</span>' : '') + (!refs.length && !g.skip ? '<span class="flag">未提及</span>' : '') + (g.skip ? '<span class="flag">略過</span>' : '');
-    var row = document.createElement('div'); row.className = 'frow';
+    var row = document.createElement('div'); row.className = 'frow' + (vwFileHas(f) ? ' vwd' : ''); // 已看 (js-reader.js)
     row.innerHTML = '<span class="rt" style="--c:' + ROLE_C[roleOf(f)] + '">' + h(roleOf(f)) + '</span><span class="nm">' + (FSORT === 'size' ? h(f.path) : fileName(f)) + '</span>' + (MOD ? '<span class="meta">' + (f.loc || 0) + ' 行</span>' : '<span class="meta">' + h(f.status) + '</span><span class="add">+' + f.additions + '</span><span class="del">−' + f.deletions + '</span><span class="bar" style="width:' + w + 'px"><span style="width:100%"><i class="a" style="width:' + aw + '%"></i><i class="d" style="width:' + (100 - aw) + '%"></i></span></span>') + flags
-      + '<span class="refs">' + refs.map(function (u) { return '<a href="#' + (u.mech ? 'logic' : 'scenario') + '" data-jump="' + (u.mech ? 'm-' : 's-') + h(u.s.id) + '">' + h(u.s.title || u.s.id) + '</a>'; }).join('') + '</span>' + (g.summary ? '<span class="meta" style="flex-basis:100%">' + inl(g.summary) + '</span>' : '');
+      + '<span class="refs">' + refs.map(function (u) { return '<a href="#' + (u.mech ? 'logic' : 'scenario') + '" data-jump="' + (u.mech ? 'm-' : 's-') + h(u.s.id) + '">' + h(u.s.title || u.s.id) + '</a>'; }).join('') + '</span>' + vwFileBox(f) + (g.summary ? '<span class="meta" style="flex-basis:100%">' + inl(g.summary) + '</span>' : '');
     wrap.appendChild(row);
     var holder = document.createElement('div'); wrap.appendChild(holder);
-    row.addEventListener('click', function (e) { if (e.target.tagName === 'A') return; openFile(wrap, f); });
+    row.addEventListener('click', function (e) { if (e.target.tagName === 'A' || e.target.closest('.vwk')) return; openFile(wrap, f); });
     wrap._open = function () { return openFile(wrap, f, true); };
     wrap._f = f; FWRAPS.push(wrap);
     var tree = FSORT !== 'size';
-    return { node: wrap, toc: '<a href="#files/' + h(f.id) + '" data-file="' + h(f.id) + '" title="' + h(f.path) + '"' + (tree ? ' class="fl">' + fileName(f) : '>' + fileLabel(f)) + '</a>' };
+    var cls = (tree ? 'fl' : '') + (vwFileHas(f) ? ' vw' : '');
+    return { node: wrap, toc: '<a href="#files/' + h(f.id) + '" data-file="' + h(f.id) + '" title="' + h(f.path) + '"' + (cls ? ' class="' + cls.trim() + '"' : '') + '>' + (tree ? fileName(f) : fileLabel(f)) + '</a>' };
   }
   // a folder: caret + folder icon + name + file count; its children sit under it, indented. Clicking the header
   // folds it in both the list and the sidebar (FOLD keeps the state across re-renders)
