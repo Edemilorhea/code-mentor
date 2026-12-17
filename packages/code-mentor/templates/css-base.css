@@ -28,6 +28,8 @@
 /* aliases used by build-time SVG (lib/svg.mjs) */
 :root{--card:var(--surface);--text:var(--fg);--accent-bg:var(--accent-soft);--inline-bg:var(--sunken);--bad:var(--risk);--bad-bg:var(--risk-soft);--ok:var(--new);--ok-bg:var(--new-soft);--warn:var(--decide);--warn-bg:var(--decide-soft)}
 *,*::before,*::after{box-sizing:border-box}
+/* scrollbars: thin, no arrows, a quiet thumb in the theme's colours (a part that hides its bar, e.g. .tabs, still wins) */
+*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--fg) 24%,transparent) transparent}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:24px}
 body{margin:0;background:var(--bg);color:var(--fg);font:400 var(--fs-base)/1.6 var(--font-sans);padding-inline:var(--gutter);padding-bottom:96px;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 h1,h2,h3,h4,p,ul,ol{margin:0}h1,h2,h3{text-wrap:balance}

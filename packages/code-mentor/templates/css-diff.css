@@ -34,9 +34,17 @@ button.rt{cursor:pointer}button.rt:hover{background:color-mix(in srgb,var(--c) 2
 /* width: drag the left edge (dg.peekw, double-click resets), or ⤢ for the whole window (dg.peekfull) */
 .dg-peek .prz{position:absolute;top:0;bottom:0;left:-4px;width:8px;z-index:2;cursor:col-resize;touch-action:none}
 .dg-peek .prz:hover,.dg-peek .prz.on{background:linear-gradient(90deg,transparent 3px,var(--accent-fill) 3px,var(--accent-fill) 5px,transparent 5px)}
-.dg-peek.full,.dg-peek.full.sbs{width:100vw}
+.dg-peek.full,.dg-peek.full.sbs{width:100%}
 .dg-peek.full .prz{display:none}
-@media(max-width:1100px){.dg-peek,.dg-peek.sbs{width:100vw}.dg-peek .prz,.dg-peek .pw{display:none}}
+@media(max-width:1100px){.dg-peek,.dg-peek.sbs{width:100%}.dg-peek .prz,.dg-peek .pw{display:none}}
+/* a side window over the whole page: the page behind cannot be seen, so it stops scrolling and only the window's
+   scrollbar is left (two bars side by side took width from the code) */
+html:has(>body>.dg-peek.full:not([hidden])){overflow:hidden}
+@media(max-width:1100px){html:has(>body>.dg-peek:not([hidden])){overflow:hidden}}
+/* the bottom-left controls act on the page behind (layers, fold all files, 問答 on/off): while the window covers the
+   whole page they have nothing to act on, so they step aside instead of sitting on the window's code */
+body:has(>.dg-peek.full:not([hidden])) .dg-set{display:none}
+@media(max-width:1100px){body:has(>.dg-peek:not([hidden])) .dg-set{display:none}}
 .flag{font:600 calc(11px*var(--ui))/1.25 var(--font-mono);border:1px solid color-mix(in srgb,var(--decide) 40%,transparent);color:var(--decide);background:var(--decide-soft);border-radius:999px;padding:2px 8px}
 .fpur{padding:10px 16px;background:var(--sunken);border-bottom:1px solid var(--line);font-size:var(--fs-sm);color:var(--fg);line-height:1.6}
 .explain{padding:12px 16px;background:var(--decide-soft);border-bottom:1px solid var(--line);font-size:var(--fs-sm);color:var(--fg)}
