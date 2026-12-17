@@ -17,12 +17,13 @@ code-mentor-shelf setup        # 只有 OpenCode 需要：安裝唯讀問答 age
 ## 使用
 
 ```bash
+code-mentor-shelf start                                         # 只啟動服務（背景執行），印出書架首頁網址
 code-mentor-shelf open ".code-mentor/output/docs/<報告資料夾>"   # 開一份報告（省略資料夾 = 目前專案最近一次 collect 的那份）
 code-mentor-shelf status                                        # 服務在不在、網址、開著哪些報告
 code-mentor-shelf stop                                          # 關閉服務
 ```
 
-- `open` 先找執行中的服務，有就直接用，沒有才啟動。服務只聽 `127.0.0.1`。
+- `start` 和 `open` 都先找執行中的服務，有就直接用，沒有才啟動。服務只聽 `127.0.0.1`。
 - 網址是 `http://127.0.0.1:<port>/r/<報告 id>/`。
 
 ## 書架

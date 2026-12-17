@@ -11,6 +11,8 @@ import { wait as qaWait, answer as qaAnswer } from '../lib/qa.mjs';
 const USAGE = `code-mentor-shelf — code-mentor 報告的本機閱讀服務：一台服務開所有報告，並在頁面上直接問 AI
 
 用法：
+  code-mentor-shelf start [--cli auto|opencode|claude|codex] [--answer off] [--idle <秒>] [--port <n>]
+      只啟動服務（在背景執行，不開瀏覽器），印出書架首頁網址。服務已在執行就直接印網址。
   code-mentor-shelf open [<報告資料夾>] [--no-browser] [--cli auto|opencode|claude|codex] [--answer off] [--idle <秒>] [--port <n>]
       開一份報告。服務已在執行就直接用它，沒有才啟動（整台電腦只有一個）。
       報告資料夾省略時，用目前專案最近一次 collect 的那一份。--cli、--answer、--idle、--port 只在啟動服務時有用。
@@ -80,8 +82,8 @@ function openBrowser(url) {
   spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true }).on('error', () => {}).unref();
 }
 
-async function open(pos, opts) {
-  const dir = reportDir(pos[0] ? path.resolve(pos[0]) : workDir(process.cwd()));
+// The running server, or a new one started in the background. Shared by `start` and `open`, so both reuse it.
+async function ensure(opts) {
   let s = await running();
   if (s && s.version !== VERSION) {
     console.log(`注意：執行中的服務是 ${s.version}，目前安裝的是 ${VERSION}。要用新版請先 code-mentor-shelf stop 再開。`);
@@ -89,6 +91,18 @@ async function open(pos, opts) {
   const started = !s;
   if (!s) s = await start(opts);
   else if (['cli', 'answer', 'idle', 'port'].some((k) => opts[k] != null)) console.log('服務已在執行，--cli／--answer／--idle／--port 沒有作用；要改請先 stop。');
+  return { s, started };
+}
+
+// only the server: no report, no browser
+async function startOnly(opts) {
+  const { s, started } = await ensure(opts);
+  console.log(`${started ? '已啟動服務' : '服務已在執行'}：http://127.0.0.1:${s.port}/（PID ${s.pid}）`);
+}
+
+async function open(pos, opts) {
+  const dir = reportDir(pos[0] ? path.resolve(pos[0]) : workDir(process.cwd()));
+  const { s, started } = await ensure(opts);
   const r = await request(s.port, '/api/open', { dir });
   const url = `http://127.0.0.1:${s.port}${r.url}`;
   console.log(`${started ? '已啟動服務並開啟' : '已用執行中的服務開啟'}：${url}`);
@@ -126,6 +140,7 @@ async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   const { pos, opts } = parseArgs(rest);
   switch (cmd) {
+    case 'start': return startOnly(opts);
     case 'open': return open(pos, opts);
     case 'status': return status();
     case 'stop': return stop();
