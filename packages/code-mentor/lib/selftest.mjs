@@ -628,4 +628,16 @@ assert.ok(buildHtml(diff, base()).includes('function markFormat('), 'html inline
   assert.equal(w.length, 1, 'missing purposes are one warning, not one per file');
   assert.match(w[0], /^\d+ 個檔案缺少 files\.purpose/, 'the one line says how many');
 }
+// rewrapHtml: a saved page keeps its title, tabs and data and gets today's style and script
+{
+  const { rewrapHtml } = await import('./build-html.mjs');
+  const old = '<!doctype html><html><head><title>T &amp; x</title><style>OLD-CSS</style></head><body><template id="tabs"><a>tab</a></template>'
+    + '<script type="application/json" id="data">{"diff":{"files":[]},"guide":{"title":"T"}}</script><script>OLD-JS</script></body></html>';
+  const now = rewrapHtml(old);
+  assert.ok(now.includes('<title>T &amp; x</title>') && now.includes('<template id="tabs"><a>tab</a></template>'), 'rewrap keeps title and tabs');
+  assert.ok(now.includes('{"diff":{"files":[]},"guide":{"title":"T"}}'), 'rewrap keeps the saved data as it is');
+  assert.ok(!now.includes('OLD-CSS') && !now.includes('OLD-JS') && now.includes('function vwFileBox'), 'rewrap swaps in the current style and script');
+  assert.equal(rewrapHtml('<html><body>not a report</body></html>'), null, 'a page without report data is not rewrapped');
+}
+
 console.log('selftest ok');

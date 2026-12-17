@@ -41,6 +41,19 @@ export function buildHtml(diff, guide, opts = {}) {
   return T('report.html').replace(/__TITLE__|__TABS__|\/\*__CSS__\*\/|__DATA__|\/\*__JS__\*\//g, (m) => parts[m]);
 }
 
+// A page built earlier, shown with the current viewer: its title, tabs and data (diff + guide with every field the
+// build derived, e.g. tables read from the repo) are kept as they are, only the style and the script are today's.
+// Used for saved versions, whose repo may be gone. Returns null when the page is not a report page.
+export function rewrapHtml(html) {
+  const pick = (re) => { const m = re.exec(html); return m ? m[1] : null; };
+  const title = pick(/<title>([\s\S]*?)<\/title>/), tabs = pick(/<template id="tabs">([\s\S]*?)<\/template>/);
+  const data = pick(/<script type="application\/json" id="data">([\s\S]*?)<\/script>/);
+  if (title == null || tabs == null || data == null) return null;
+  const js = `${pairRows.toString()}\n${markFormat.toString()}\n${orderPlace.toString()}\n${orderedGuide.toString()}\n` + JS_PARTS.map(T).join('\n');
+  const parts = { __TITLE__: title, __TABS__: tabs, '/*__CSS__*/': CSS_PARTS.map(T).join(''), __DATA__: data, '/*__JS__*/': js.replace(/<\/script/gi, '<\\/script') };
+  return T('report.html').replace(/__TITLE__|__TABS__|\/\*__CSS__\*\/|__DATA__|\/\*__JS__\*\//g, (m) => parts[m]);
+}
+
 // The tabs that have content, in reading order (rules → data flow → logic → code); 依情境 and 依檔案 always show.
 // The page reads this list from #tabs.
 export function tabsHtml(g) {

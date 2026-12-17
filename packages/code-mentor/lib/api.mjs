@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 export { workDir, loadWork, resolveRef } from './collect.mjs';
 export { runBuild, runCheck } from './run.mjs';
 export { rootOf } from './check.mjs';
+export { rewrapHtml } from './build-html.mjs';
 
 // The viewer's design tokens (colours, fonts, light theme), for pages that should look like a report.
 export function baseCss() { return fs.readFileSync(fileURLToPath(new URL('../templates/css-base.css', import.meta.url)), 'utf8'); }

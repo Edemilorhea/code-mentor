@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { baseCss, runBuild, rootOf, viewerStamp } from '@edemilorhea/code-mentor/api';
+import { baseCss, rewrapHtml, runBuild, rootOf, viewerStamp } from '@edemilorhea/code-mentor/api';
 import { ask, qaDir, state as qaState } from './qa.mjs';
 import { answerQueue, pool } from './answer-queue.mjs';
 import { HOME, LOCK, STATE, VERSION, alive, readJson, reportDir, reportId, writeJson } from './home.mjs';
@@ -181,15 +181,19 @@ export function startServer(opts = {}) {
     sendHtml(res, inject(html, { bar, qa: `/r/${r.id}/` }));
   }
 
-  // A saved version: the page as it was built then. 問答 only while the folder is still there (the AI reads the
+  // A saved version: its content as saved, shown with today's viewer (rewrapHtml keeps the saved data, swaps only the
+  // style and script), so a version gets every reader feature added since. ?orig shows the page exactly as saved, in
+  // case today's viewer cannot show an old version. 問答 only while the folder is still there (the AI reads the
   // current code, so the bar says so).
-  function versionPage(id, no, res) {
-    const v = lib.versionPage(id, no), live = !!known(id);
+  function versionPage(id, no, res, orig) {
+    const v = lib.versionPage(id, no), live = !!known(id), base = `/r/${id}/v/${v.no}/`;
+    const page = orig ? null : rewrapHtml(v.html);
     const when = new Date(v.created_at).toLocaleString('zh-TW', { hour12: false });
     const bar = `書架保存的版本：第 ${v.no} 版${v.final ? `・完成版${v.label ? `：${esc(v.label)}` : ''}` : v.label ? `・${esc(v.label)}` : ''}・${esc(when)}${v.checked ? '' : '・草稿'}`
-      + (live ? `　<a href="/r/${id}/">看目前的報告</a>・問答讀的是目前的程式碼` : '・報告資料夾已不在，問答關閉');
+      + (live ? `　<a href="/r/${id}/">看目前的報告</a>・問答讀的是目前的程式碼` : '・報告資料夾已不在，問答關閉')
+      + (page ? `・<a href="${base}?orig">看保存當時的樣子</a>` : orig ? `・<a href="${base}">用目前的介面看</a>` : '');
     lib.opened(id);
-    sendHtml(res, inject(v.html, { bar, tone: 'ver', qa: live ? `/r/${id}/` : null }));
+    sendHtml(res, inject(page || v.html, { bar, tone: 'ver', qa: live ? `/r/${id}/` : null }));
   }
 
   function home(res) {
@@ -201,8 +205,8 @@ export function startServer(opts = {}) {
   const server = http.createServer((req, res) => {
     const host = req.headers.host;
     if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) return sendJson(res, 403, { error: '只接受本機 Host' });
-    let url;
-    try { url = decodeURIComponent(new URL(req.url || '/', 'http://x').pathname); } catch { return sendJson(res, 400, { error: '無效的 URL' }); }
+    let url, orig = false;
+    try { const u = new URL(req.url || '/', 'http://x'); url = decodeURIComponent(u.pathname); orig = u.searchParams.has('orig'); } catch { return sendJson(res, 400, { error: '無效的 URL' }); }
 
     if (url === '/' && req.method === 'GET') return home(res);
     if (url === '/__events' && req.method === 'GET') return listen(req, res, null);
@@ -239,7 +243,7 @@ export function startServer(opts = {}) {
     const pm = /^\/v\/(\d+)(\/.*)$/.exec(sub);
     if (pm && req.method === 'GET') {
       try {
-        if (pm[2] === '/' || pm[2] === '/index.html') return versionPage(id, pm[1], res);
+        if (pm[2] === '/' || pm[2] === '/index.html') return versionPage(id, pm[1], res, orig);
         const data = lib.versionFile(id, pm[1], pm[2].slice(1));
         if (!data) { res.writeHead(404); return res.end('not found'); }
         res.writeHead(200, { 'Content-Type': TYPES[path.extname(pm[2]).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store' });
