@@ -45,8 +45,37 @@ function qaBadges() {
 // Everything goes through h() (in inl and codeHtml) before it becomes HTML.
 var QA_LANG = { typescript: 'js', javascript: 'js', csharp: 'cs', 'c#': 'cs', python: 'py', shell: 'ps', powershell: 'ps', pwsh: 'ps', golang: 'go', rust: 'rs', ruby: 'rb', 'c++': 'c' };
 var QA_LI = /^(\s*)(?:[-*+]|(\d+)[.)])\s+(.*)$/, QA_BLOCK = /^\s*(?:```|#{1,6}\s|>|\||[-*+]\s|\d+[.)]\s|(?:-{3,}|\*{3,})\s*$)/;
-// a `檔名:行號` cite is drawn small and faint, so it does not break up the sentence it supports
-function qaInl(s) { return inl(s).replace(/<code>([^<]*\.\w+:\d+(?:-\d+)?)<\/code>/g, '<code class="cite">$1</code>'); }
+// `檔名:行號` cites become one small icon after the words they support; the file and lines show on hover or focus
+// (qaTip). Cites written next to each other, e.g. （`a.ts:1-3`、`b.ts:9`）, share one icon, so a sentence is not cut
+// into pieces. QA_BAD holds the cites the server could not find in the code: their icon is drawn as a warning.
+var QA_BAD = [];
+var QA_CITE = '<code>[^<]*\\.\\w+:\\d+(?:-\\d+)?(?:[,、]\\s*\\d+(?:-\\d+)?)*</code>';
+var QA_CITES = new RegExp('\\s*[（(]?\\s*' + QA_CITE + '(?:\\s*(?:[、,，]|和|及|與|and)?\\s*' + QA_CITE + ')*\\s*[）)]?([。，、；：！？,.;:]?)', 'g');
+function qaInl(s) {
+  return inl(s).replace(QA_CITES, function (m, punct) {
+    // the icon and the punctuation after it stay on one line, so a 。 never starts a line on its own
+    return '<span class="qrefw">' + qaRef(m) + punct + '</span>';
+  });
+}
+function qaRef(m) {
+  var list = m.match(new RegExp(QA_CITE, 'g')).map(function (c) { return c.slice(6, -7); });
+  var bad = list.some(function (c) { return QA_BAD.indexOf(c) >= 0; });
+  var tip = list.map(function (c) { var i = c.lastIndexOf(':'); return c.slice(0, i) + '  ' + c.slice(i + 1); }).join('\n');
+  return '<span class="qref' + (bad ? ' bad' : '') + '" tabindex="0" role="note" data-tip="' + h(tip) + (bad ? '\n（對不上程式碼，請自行確認）' : '')
+    + '" aria-label="出處：' + h(list.join('、')) + '">' + QA_REF_IC + '</span>';
+}
+var QA_REF_IC = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"/></svg>';
+// one tooltip for every cite icon, fixed to the window: the chat log scrolls and would clip a tooltip inside it
+function qaTip(e) {
+  var t = document.getElementById('qtip'), ref = e.target.closest && e.target.closest('.qref');
+  if (!ref) { if (t && (e.type === 'mouseout' || e.type === 'focusout')) t.hidden = true; return; }
+  if (!t) { document.body.insertAdjacentHTML('beforeend', '<div class="qtip" id="qtip" role="tooltip" hidden></div>'); t = document.getElementById('qtip'); }
+  t.textContent = ref.dataset.tip; t.hidden = false;
+  var r = ref.getBoundingClientRect(), w = t.offsetWidth, ht = t.offsetHeight;
+  t.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8)) + 'px';
+  t.style.top = (r.top - ht - 8 < 8 ? r.bottom + 8 : r.top - ht - 8) + 'px';
+}
+['mouseover', 'mouseout', 'focusin', 'focusout'].forEach(function (k) { document.addEventListener(k, qaTip); });
 function qaList(items) {
   var out = '', open = [];
   items.forEach(function (it) {
@@ -156,7 +185,9 @@ function qaReply(id, a) {
   var failed = a.status === 'error', cli = ({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' })[a.cli] || a.cli;
   var agentName = a.agent || (a.cli === 'opencode' ? 'code-mentor-qa' : '');
   var meta = [cli, agentName, a.ms > 0 ? (a.ms / 1000).toFixed(2) + ' 秒' : ''].filter(Boolean);
+  QA_BAD = a.badCites || [];
   var body = failed ? '<div class="qwarn">回答失敗：' + h(a.answer) + '</div>' : qaMd(a.answer);
+  QA_BAD = [];
   if (a.badCites && a.badCites.length) body += '<div class="qwarn">引用對不上：' + h(a.badCites.join('、')) + '</div>';
   if (meta.length) body += '<small>' + h(meta.join(' · ')) + '</small>';
   if (failed && auto && !qaBlocked()) body += '<button type="button" class="qretry" data-id="' + h(id) + '">重試</button>';

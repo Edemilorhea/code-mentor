@@ -41,8 +41,13 @@
 .qmd h3{font-size:1.2em}.qmd h4{font-size:1.08em}.qmd h5{font-size:1em}
 .qmd ul,.qmd ol{padding-left:1.5em}.qmd li+li,.qmd li>ul,.qmd li>ol{margin-top:.4em}
 .qmd code{background:var(--sunken);border:1px solid var(--line);border-radius:5px;padding:.08em .35em}
-/* a 檔名:行號 cite: small and faint, so it does not break up the sentence it supports */
-.qmd code.cite{background:none;border:0;padding:0;color:var(--faint);font-size:.8em}
+/* 檔名:行號 cites: one small icon after the words they support; the file and lines show on hover (qaTip) */
+.qrefw{white-space:nowrap}
+.qref{display:inline-grid;place-items:center;width:18px;height:18px;margin:0 1px 0 3px;vertical-align:.08em;border-radius:5px;color:var(--faint);background:var(--sunken);border:1px solid var(--line);cursor:help}
+.qref:hover,.qref:focus-visible{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,transparent);outline:none}
+.qref.bad{color:var(--decide);background:var(--decide-soft);border-color:color-mix(in srgb,var(--decide) 45%,transparent)}
+.qtip{position:fixed;z-index:80;max-width:min(560px,calc(100vw - 16px));padding:6px 10px;border-radius:8px;background:var(--fg);color:var(--bg);font:500 calc(12px*var(--ui))/1.55 var(--font-mono);white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.qtip[hidden]{display:none}
 .qmd .qcode{border:1px solid var(--line);border-radius:10px;background:var(--code-bg);overflow:hidden}
 .qmd .ql{padding:7px 14px 0;color:var(--faint);font:400 calc(12px*var(--ui))/1.4 var(--font-sans)}
 .qmd pre{margin:0;padding:10px 14px 12px;overflow-x:auto;font:400 calc(13px*var(--ui))/1.6 var(--font-mono)}

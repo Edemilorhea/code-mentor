@@ -12,6 +12,13 @@ import { openLibrary } from './library.mjs';
 const T = (name) => fs.readFileSync(new URL(`../templates/${name}`, import.meta.url), 'utf8');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.md': 'text/markdown; charset=utf-8', '.css': 'text/css' };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+// 書架 button first in the report's top-left icon row (.dg-fab: side bar, theme). Same look, the name on hover.
+const SHELF_NAV = `<script>(function(){var f=document.querySelector('.dg-fab');if(!f)return;var b=document.createElement('button');
+b.type='button';b.title='回書架';b.setAttribute('aria-label','回書架');
+b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M8 19V5M12 19l3-14M17 19V9M20 19V9M3 19h18"/></svg>';
+b.addEventListener('click',function(){location.href='/'});f.insertBefore(b,f.firstChild)})()</script>`;
+// a page that holds no other event stream: one to the server, so it does not stop while the page is open
+const KEEP_ALIVE = `<script>new EventSource('/__events')</script>`;
 const sendJson = (res, code, body) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); };
 
 // POST, PATCH and DELETE: same-origin JSON only, so another site open in the browser cannot change the shelf
@@ -114,6 +121,16 @@ export function startServer(opts = {}) {
     return row && fs.existsSync(path.join(row.dir, 'guide.json')) ? attach(row.dir) : null;
   }
 
+  // An open page holds one event stream; while any is open the server does not stop. id: the report whose 問答
+  // events it gets, null for the home page and pages without 問答.
+  function listen(req, res, id) {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+    res.write(': ok\n\n');
+    const c = { id, res };
+    clients.add(c);
+    clearTimeout(idleTimer);
+    res.on('close', () => { clients.delete(c); scheduleIdle(); });
+  }
   function scheduleIdle() {
     clearTimeout(idleTimer);
     if (idle && !clients.size && !stopped) idleTimer = setTimeout(stop, idle);
@@ -139,8 +156,10 @@ export function startServer(opts = {}) {
     // a pill floating over the empty band above the title, so it never covers the report's side bar or toolbar
     const top = bar ? `<div class="shelf-bar ${tone}">${bar}</div><style>.shelf-bar{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:60;max-width:min(760px,calc(100vw - 32px));padding:5px 14px;border-radius:99px;font:500 12.5px/1.5 var(--font-sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 10px rgba(0,0,0,.25)}
 .shelf-bar.risk{background:var(--risk);color:#fff;white-space:normal;border-radius:10px}.shelf-bar.ver{background:var(--decide-soft);color:var(--decide);border:1px solid color-mix(in srgb,var(--decide) 35%,transparent)}.shelf-bar a{color:inherit}</style>` : '';
-    // the report's own script ran first; js-qa.js uses its functions (h, inl, lsGet, …) from the same global scope
-    const add = qa ? `<style>${qaCss}</style><script>var QA_BASE=${JSON.stringify(qa)};\n${qaJs}</script>` : '';
+    // the report's own script ran first; js-qa.js uses its functions (h, inl, lsGet, …) from the same global scope.
+    // Every shelf page gets the 書架 button and keeps the server alive: js-qa.js holds the report's event stream,
+    // a page without 問答 (a saved version whose folder is gone) holds the shelf-wide one.
+    const add = SHELF_NAV + (qa ? `<style>${qaCss}</style><script>var QA_BASE=${JSON.stringify(qa)};\n${qaJs}</script>` : KEEP_ALIVE);
     const b = html.indexOf('<body'), open = b < 0 ? -1 : html.indexOf('>', b);
     if (open >= 0) html = html.slice(0, open + 1) + top + html.slice(open + 1);
     const i = html.lastIndexOf('</body>');
@@ -186,6 +205,7 @@ export function startServer(opts = {}) {
     try { url = decodeURIComponent(new URL(req.url || '/', 'http://x').pathname); } catch { return sendJson(res, 400, { error: '無效的 URL' }); }
 
     if (url === '/' && req.method === 'GET') return home(res);
+    if (url === '/__events' && req.method === 'GET') return listen(req, res, null);
     if (url === '/api/shelf' && req.method === 'GET') {
       return sendJson(res, 200, { pid: process.pid, port, version: VERSION, cli, answer: manual ? 'off' : 'auto', idle: idle / 1000,
         reports: [...reports.values()].map((r) => ({ id: r.id, dir: r.dir, url: `/r/${r.id}/`, pages: [...clients].filter((c) => c.id === r.id).length, error: r.error })) });
@@ -235,15 +255,7 @@ export function startServer(opts = {}) {
       res.writeHead(410, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end(`找不到報告資料夾，書架上也沒有這份報告的保存版本：${lib.report(id)?.dir ?? ''}`);
     }
-    if (sub === '/__events' && req.method === 'GET') {
-      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-      res.write(': ok\n\n');
-      const c = { id: r.id, res };
-      clients.add(c);
-      clearTimeout(idleTimer);
-      res.on('close', () => { clients.delete(c); scheduleIdle(); });
-      return;
-    }
+    if (sub === '/__events' && req.method === 'GET') return listen(req, res, r.id);
     if (sub === '/api/qa' && req.method === 'GET') return sendJson(res, 200, { ...(r.queue?.snapshot() ?? qaState(r.dir)), ...(r.error ? { error: r.error } : {}), workDir: r.dir });
     if ((sub === '/api/ask' || sub === '/api/retry') && req.method === 'POST') {
       return postJson(req, res, (body) => {

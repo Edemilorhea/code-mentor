@@ -146,7 +146,7 @@ function render() {
 function card(r) {
   var p = projectOf(r), gone = !r.exists;
   var href = gone ? (r.versions ? '/r/' + r.id + '/' : '') : '/r/' + r.id + '/';
-  var head = (href ? '<a class="t" href="' + href + '" target="_blank" rel="noopener">' : '<span class="t">') + (r.scope === '模組' ? ICON.mod : ICON.diff) + '<span>' + esc(r.title) + '</span>' + (href ? '</a>' : '</span>');
+  var head = (href ? '<a class="t" href="' + href + '">' : '<span class="t">') + (r.scope === '模組' ? ICON.mod : ICON.diff) + '<span>' + esc(r.title) + '</span>' + (href ? '</a>' : '</span>');
   var chips = '<span class="chip">' + esc((r.scope || 'Diff') + (r.depth ? ':' + r.depth : '')) + '</span>'
     + (r.source ? '<span class="chip" title="' + esc(r.source) + '">' + esc(r.source) + '</span>' : '')
     + (r.final_no ? '<span class="chip final" title="完成版：第 ' + r.final_no + ' 版">完成版' + (r.final_label ? '：' + esc(r.final_label) : '') + '</span>' : '')
@@ -191,7 +191,7 @@ document.addEventListener('click', function (e) {
   }
   if (d.vers) { OPEN[d.vers] = !OPEN[d.vers]; render(); if (OPEN[d.vers]) loadVersions(d.vers); return; }
   if (d.vsave) { t.disabled = true; vmsg(d.vsave, '保存中…'); api('POST', '/r/' + d.vsave + '/versions').then(function (j) { if (j.duplicate) alert('內容和第 ' + j.no + ' 版相同，沒有新增版本。'); }).then(after(d.vsave)).catch(fail(d.vsave)); return; }
-  if (d.vopen) { part = d.vopen.split(':'); window.open('/r/' + part[0] + '/v/' + part[1] + '/', '_blank', 'noopener'); return; }
+  if (d.vopen) { part = d.vopen.split(':'); location.href = '/r/' + part[0] + '/v/' + part[1] + '/'; return; }
   if (d.vfinal) {
     part = d.vfinal.split(':');
     var on = !t.classList.contains('on'), body = { final: on };
@@ -230,6 +230,8 @@ $('theme').addEventListener('click', function () {
   themeBtn();
 });
 themeBtn();
+// keeps the server running while the shelf is open (it stops when no shelf page has been open for a while)
+new EventSource('/__events');
 load().catch(function (e) { $('cards').innerHTML = '<div class="empty">讀不到書架：' + esc(e.message) + '</div>'; });
 </script>
 </body>
