@@ -32,12 +32,17 @@ export function buildHtml(diff, guide, opts = {}) {
   // Embed as JSON; escape < so </script> can never terminate the block.
   const data = JSON.stringify({ diff, guide: g }).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
   const title = String(g.title || 'Code Mentor').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  return page(title, tabsHtml(g), data);
+}
+
+// The report page: title, tabs and embedded data (already escaped) with today's style and script.
+function page(title, tabs, data) {
   // pairRows and markFormat are pure functions from lib/sbs.mjs, inlined so the page and the selftest share one implementation.
   // orderPlace and orderedGuide (lib/order.mjs) as well: guide.md and the page derive the reading order the same way.
   const js = `${pairRows.toString()}\n${markFormat.toString()}\n${orderPlace.toString()}\n${orderedGuide.toString()}\n` + JS_PARTS.map(T).join('\n');
   const script = js.replace(/<\/script/gi, '<\\/script');
   // one pass over the template only: a diff of report.html itself contains these markers inside `data`
-  const parts = { __TITLE__: title, __TABS__: tabsHtml(g), '/*__CSS__*/': CSS_PARTS.map(T).join(''), __DATA__: data, '/*__JS__*/': script };
+  const parts = { __TITLE__: title, __TABS__: tabs, '/*__CSS__*/': CSS_PARTS.map(T).join(''), __DATA__: data, '/*__JS__*/': script };
   return T('report.html').replace(/__TITLE__|__TABS__|\/\*__CSS__\*\/|__DATA__|\/\*__JS__\*\//g, (m) => parts[m]);
 }
 
@@ -48,10 +53,7 @@ export function rewrapHtml(html) {
   const pick = (re) => { const m = re.exec(html); return m ? m[1] : null; };
   const title = pick(/<title>([\s\S]*?)<\/title>/), tabs = pick(/<template id="tabs">([\s\S]*?)<\/template>/);
   const data = pick(/<script type="application\/json" id="data">([\s\S]*?)<\/script>/);
-  if (title == null || tabs == null || data == null) return null;
-  const js = `${pairRows.toString()}\n${markFormat.toString()}\n${orderPlace.toString()}\n${orderedGuide.toString()}\n` + JS_PARTS.map(T).join('\n');
-  const parts = { __TITLE__: title, __TABS__: tabs, '/*__CSS__*/': CSS_PARTS.map(T).join(''), __DATA__: data, '/*__JS__*/': js.replace(/<\/script/gi, '<\\/script') };
-  return T('report.html').replace(/__TITLE__|__TABS__|\/\*__CSS__\*\/|__DATA__|\/\*__JS__\*\//g, (m) => parts[m]);
+  return title == null || tabs == null || data == null ? null : page(title, tabs, data);
 }
 
 // The tabs that have content, in reading order (rules → data flow → logic → code); 依情境 and 依檔案 always show.

@@ -103,7 +103,7 @@ function vwFileSet(fid, on) {
     var chg = b.querySelector('.fh .chip.unverified'); if (chg) chg.remove();
     b.classList.toggle('vwd', on);
     if (on && b.dataset.open === '1') b.keepTop(function () { b.setOpen(false); });
-    else if (!on && b.dataset.open !== '1') b.setOpen(true);
+    else if (!on && b.dataset.open !== '1' && !(f.generated || FOLD_ROLES[roleOf(f)])) b.setOpen(true); // a file folded by its role stays folded
   });
   window.dispatchEvent(new Event('resize'));
 }
