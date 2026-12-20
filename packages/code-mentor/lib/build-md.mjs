@@ -79,7 +79,7 @@ export function buildMd(diff, guide, opts = {}) {
     if (mr.description) L.push('<details><summary>MR 說明</summary>', '', mr.description, '', '</details>', '');
   }
   if (guide.summary) L.push(guide.summary, '');
-  if (guide.need) L.push(`**需求**：${guide.need}（意圖：${guide.intent || 'Unknown'}）`, '');
+  if (guide.need) L.push(`**需求**：${guide.need}`, '');
   if (isMod) L.push(`共 ${diff.files.length} 個檔案，${diff.files.reduce((a, f) => a + (f.loc || 0), 0)} 行`, '');
   else {
     const adds = diff.files.reduce((a, f) => a + f.additions, 0), dels = diff.files.reduce((a, f) => a + f.deletions, 0);

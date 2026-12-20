@@ -297,7 +297,7 @@ function save(opts, cwd, key, diff, mr) {
   let created = false;
   if (!fs.existsSync(gp)) {
     const guide = {
-      title: mr?.title || '', summary: '', need: mr?.description || '', intent: 'Unknown', outOfScope: [], unknowns: [], evidence: '',
+      title: mr?.title || '', summary: '', need: mr?.description || '', outOfScope: [], unknowns: [], evidence: '',
       scenarios: [{ id: 'main', title: '', actor: '', stations: [] }],
       mechanisms: [],
       files: {}, // filled only for the files that need an entry; a full list of empty entries was ~60k characters to read for nothing

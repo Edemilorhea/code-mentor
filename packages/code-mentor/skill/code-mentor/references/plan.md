@@ -7,7 +7,6 @@
 ```json
 {
   "title": "標題", "summary": "結論一段", "need": "需求",
-  "intent": "Confirmed|Inferred|Unknown",
   "depth": "概覽|導讀|教學",
   "outOfScope": ["..."], "unknowns": ["..."], "evidence": "用了哪些證據、跑過什麼",
   "rules": [{ "id": "R1", "rule": "一張自然人憑證對一個登入帳號", "why": "沒有這條，同一個人換一家事業就多一個帳號，停權停不乾淨", "data": ["SCUser.CardNo"], "example": "王小明用卡號 A123 登入", "not": "一家事業授權這個人，是另一件事（R2）", "status": "verified|inferred" }],
@@ -70,7 +69,6 @@
 {
   "title": "新增帳號申請",
   "summary": "申請人送出表單後，系統建立帳號並回傳臨時密碼。",
-  "intent": "Inferred",
   "scenarios": [{
     "id": "apply", "title": "申請帳號", "actor": "申請人",
     "stations": [{
@@ -106,7 +104,7 @@
 - 多個情境時，各用 2–3 行情境線說清楚。
 - 尚未實作的流程段落標 `gap`。
 - `status: "done"` 只在有測試證據時使用。沒有證據就不要說測試跑過；寫在 `evidence`。
-- 標出意圖：`Confirmed`、`Inferred` 或 `Unknown`。
+- `need` 寫出需求從哪來（例：「依 MR !12 說明：…」）；從程式推出來的開頭寫「推測：」。
 - `change`（ADDED／MODIFIED／REMOVED）依**語意角色**判斷，不是依 git 狀態。
 
 ## 覆蓋

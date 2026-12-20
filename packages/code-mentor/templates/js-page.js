@@ -76,23 +76,23 @@ function head() {
   var scope = MOD ? '模組' : 'Diff', sinfo = MOD ? '範圍：模組，讀模組目前的完整檔案' : '範圍：Diff，讀這次的修改';
   var s = (G.draft ? '<div class="draft-bar" role="status">草稿：' + h(G.draft) + ' 站還沒寫，這不是完成的報告</div>' : '') + '<header class="top prose"><div class="eyebrow">Code Mentor</div><h1>' + h(G.title || (mr && mr.title) || 'Code Mentor') + '</h1>';
   if (MOD) {
-    s += '<div class="meta">模組 ' + (SRC.paths || []).map(function (p) { return '<code>' + h(p) + '</code>'; }).join('、') + '（版本 ' + (SRC.at ? '<code>' + h(SRC.at) + '</code>' : '工作目錄') + '）　分支 <code>' + h(D.branch) + '</code>　' + h(D.date) + (D.uncommitted ? '　含未 commit 變更' : '') + '</div>';
+    s += '<div class="meta">模組 ' + (SRC.paths || []).map(function (p) { return '<code>' + h(p) + '</code>'; }).join('、') + '（版本 ' + (SRC.at ? '<code>' + h(SRC.at) + '</code>' : '工作目錄') + '）</div><div class="meta">分支 <code>' + h(D.branch) + '</code>　' + h(D.date) + (D.uncommitted ? '　含未 commit 變更' : '') + '</div>';
     (SRC.mrs || []).forEach(function (m) { s += '<div class="meta">MR !' + h(m.iid) + ' ' + (m.url ? '<a href="' + h(m.url) + '">' + h(m.title || ('!' + m.iid)) + '</a>' : h(m.title || '')) + (m.author ? '　作者 ' + h(m.author) : '') + '</div>'; });
     if ((D.missing || []).length) s += '<div class="meta">已不存在的檔案：' + D.missing.map(function (p) { return '<code>' + h(p) + '</code>'; }).join('、') + '</div>';
-  } else s += '<div class="meta">基準 <code>' + h(D.base) + '</code>（merge-base <code>' + h(D.baseline) + '</code>）→ ' + h(what) + '　分支 <code>' + h(D.branch) + '</code>　' + h(D.date) + (D.uncommitted ? '　含未 commit 變更' : '') + '</div>';
+  } else s += '<div class="meta">基準 <code>' + h(D.base) + '</code>（merge-base <code>' + h(D.baseline) + '</code>）→ ' + h(what) + '</div><div class="meta">分支 <code>' + h(D.branch) + '</code>　' + h(D.date) + (D.uncommitted ? '　含未 commit 變更' : '') + '</div>';
   if (mr) s += '<div class="meta">' + (mr.url ? '<a href="' + h(mr.url) + '">' + h(mr.title || ('!' + mr.iid)) + '</a>' : h(mr.title || '')) + (mr.author ? '　作者 ' + h(mr.author) : '') + (mr.target ? '　目標 <code>' + h(mr.target) + '</code>' : '') + '</div>';
   if (mr && mr.description) s += '<details class="commits"><summary>MR 說明</summary>' + md(mr.description) + '</details>';
   if (G.summary) s += '<div class="lead">' + inl(G.summary) + '</div>';
-  s += '<div class="keyline"><span><b>' + files.length + '</b> 個檔案</span>' + (MOD ? '<span><b>' + loc + '</b> 行</span>' : '<span class="add">+' + adds + '</span><span class="del">−' + dels + '</span>') + (G.intent ? '<span>意圖：' + h(G.intent) + '</span>' : '') + ((D.ignored || []).length ? '<span title="' + h(D.ignored.join('\n')) + '">已排除 ' + D.ignored.length + ' 個 .gitignore 檔案</span>' : '') + '</div>';
+  s += '<div class="keyline"><span><b>' + files.length + '</b> 個檔案</span>' + (MOD ? '<span><b>' + loc + '</b> 行</span>' : '<span class="add">+' + adds + '</span><span class="del">−' + dels + '</span>') + ((D.ignored || []).length ? '<span title="' + h(D.ignored.join('\n')) + '">已排除 ' + D.ignored.length + ' 個 .gitignore 檔案</span>' : '') + '</div>';
   if ((D.commits || []).length) s += '<details class="commits"><summary>' + D.commits.length + ' 個 commit</summary><ul>' + D.commits.map(function (c) { return '<li><code>' + h(c.hash) + '</code> ' + h(c.subject) + '</li>'; }).join('') + '</ul></details>';
   s += '</header>';
   s += '<div class="tabbar"><nav class="tabs">' + TABS_HTML + '</nav><span class="depth-badge" data-depth="' + h(depth) + '" title="' + h(sinfo + '\n深度：' + depth + (dinfo ? '，' + dinfo : '')) + '">' + h(scope + ':' + depth + (G.draft ? '（草稿）' : '')) + '</span></div><div class="content" id="content"></div>';
   return s;
 }
 // ---- display settings panel (button at the bottom of the sidebar) ----
-// text width: 'fill' = prose as wide as the diffs, 'read' = a readable measure
-var TEXTW = lsGet('dg.textw', '') === 'read' ? 'read' : 'fill';
-function applyTextW() { document.documentElement.classList.toggle('text-fill', TEXTW === 'fill'); }
+// content width: 'fill' = whole window, 'wide' = centred up to 1600px, 'read' = centred up to 1240px
+var TEXTW = lsGet('dg.textw', ''); if (TEXTW !== 'read' && TEXTW !== 'wide') TEXTW = 'fill';
+function applyTextW() { var c = document.documentElement.classList; c.toggle('text-fill', TEXTW === 'fill'); c.toggle('text-wide', TEXTW === 'wide'); }
 applyTextW();
 function sw(id, on, text, tip) {
   return '<label class="sw"' + (tip ? ' title="' + h(tip) + '"' : '') + '><span class="tx">' + text + '</span><input type="checkbox" role="switch" id="' + id + '"' + (on ? ' checked' : '') + '><i aria-hidden="true"></i></label>';
@@ -130,7 +130,7 @@ function panelHtml() {
     + sz('code', '所有程式碼', CODEFS + 'px', '一次調整所有 diff 的字級；工具列的 A− A+ 只調整單一檔案')
     + '<div class="ph">版面</div>'
     + sw('set-tb', VIEW.tb === 'compact', '精簡工具列', '底部浮動工具列只顯示符號，滑鼠停留看說明')
-    + sw('set-textw', TEXTW === 'fill', '文字填滿寬度', '關閉時內容置中，最寬 1240px')
+    + '<div class="sz kset" title="全寬：用滿整個視窗；寬：置中，最寬 1600px；置中：最寬 1240px，適合閱讀。記在這個瀏覽器。"><span>內容寬度</span><span class="ctl" role="group" aria-label="內容寬度">' + [['fill', '全寬'], ['wide', '寬'], ['read', '置中']].map(function (w) { return '<button type="button" data-textw="' + w[0] + '" aria-pressed="' + (TEXTW === w[0]) + '">' + w[1] + '</button>'; }).join('') + '</span></div>'
     + sw('set-stfold', STFOLD, '只展開目前的站', '依情境：開啟時只有讀到的那一站（含子站）是展開的，捲到下一站自動展開、前面的自動收合；關閉時全部展開，標題仍可點一下收合')
     + '<div class="ph">快捷鍵</div>'
     + '<div class="sz kset" title="一般版：方向鍵與 PageUp／PageDown；vim 版：h j k l f b。記在這個瀏覽器。"><span>按鍵</span><span class="ctl" role="group" aria-label="快捷鍵版本">'
@@ -140,7 +140,8 @@ function panelHtml() {
 // key set buttons: only their pressed state changes; rebuilding the panel here would make this same click
 // look like a click outside the panel and close it
 document.addEventListener('click', function (e) {
-  var t = e.target.closest && e.target.closest('[data-keys],[data-keyhelp],[data-notes]'); if (!t) return;
+  var t = e.target.closest && e.target.closest('[data-keys],[data-keyhelp],[data-notes],[data-textw]'); if (!t) return;
+  if (t.dataset.textw) { TEXTW = t.dataset.textw; lsSet('dg.textw', TEXTW === 'fill' ? '' : TEXTW); applyTextW(); t.parentNode.querySelectorAll('[data-textw]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === t)); }); return; }
   if (t.dataset.notes) { setNotes(t.dataset.notes); t.parentNode.querySelectorAll('[data-notes]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === t)); }); return; }
   if (t.hasAttribute('data-keyhelp')) { keyHelp(true); return; }
   setKeys(t.dataset.keys);
@@ -166,6 +167,5 @@ document.addEventListener('change', function (e) {
     setGlobalFull(v);
   } else if (t.id === 'set-tb') { VIEW.tb = v ? 'compact' : 'full'; lsSet('dg.tb', v ? 'compact' : ''); window.dispatchEvent(new Event('resize')); }
   else if (/^set-fr-\d+$/.test(t.id)) { var rk = ROLES[+t.id.slice(7)][0]; setFoldRole(rk, v); setRoleOpen(rk, !v); var fn = t.closest('details').querySelector('summary .n'); fn.textContent = Object.keys(FOLD_ROLES).join('、') || '無'; }
-  else if (t.id === 'set-textw') { TEXTW = v ? 'fill' : 'read'; lsSet('dg.textw', v ? '' : 'read'); applyTextW(); }
   else if (t.id === 'set-stfold') { STFOLD = v; lsSet('dg.stfold', v ? '' : 'off'); if (cur === 'scenario') { cur = null; render(); } }
 });
