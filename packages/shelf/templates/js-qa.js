@@ -45,26 +45,16 @@ function qaBadges() {
 // Everything goes through h() (in inl and codeHtml) before it becomes HTML.
 var QA_LANG = { typescript: 'js', javascript: 'js', csharp: 'cs', 'c#': 'cs', python: 'py', shell: 'ps', powershell: 'ps', pwsh: 'ps', golang: 'go', rust: 'rs', ruby: 'rb', 'c++': 'c' };
 var QA_LI = /^(\s*)(?:[-*+]|(\d+)[.)])\s+(.*)$/, QA_BLOCK = /^\s*(?:```|#{1,6}\s|>|\||[-*+]\s|\d+[.)]\s|(?:-{3,}|\*{3,})\s*$)/;
-// `檔名:行號` cites become one small icon after the words they support; the file and lines show on hover or focus
-// (qaTip). Cites written next to each other, e.g. （`a.ts:1-3`、`b.ts:9`）, share one icon, so a sentence is not cut
-// into pieces. QA_BAD holds the cites the server could not find in the code: their icon is drawn as a warning.
+// `檔名:行號` cites become a small chip with the base file name and lines; the full path shows on hover/focus (qaTip).
+// QA_BAD holds cites the server could not find in the code: their chip is drawn as a warning.
 var QA_BAD = [];
-var QA_CITE = '<code>[^<]*\\.\\w+:\\d+(?:-\\d+)?(?:[,、]\\s*\\d+(?:-\\d+)?)*</code>';
-var QA_CITES = new RegExp('\\s*[（(]?\\s*' + QA_CITE + '(?:\\s*(?:[、,，]|和|及|與|and)?\\s*' + QA_CITE + ')*\\s*[）)]?([。，、；：！？,.;:]?)', 'g');
-function qaInl(s) {
-  return inl(s).replace(QA_CITES, function (m, punct) {
-    // the icon and the punctuation after it stay on one line, so a 。 never starts a line on its own
-    return '<span class="qrefw">' + qaRef(m) + punct + '</span>';
-  });
+var QA_CITE = /<code>([^<]*\.\w+):(\d+(?:-\d+)?(?:[,、]\s*\d+(?:-\d+)?)*)<\/code>/g;
+function qaInl(s) { return inl(s).replace(QA_CITE, qaRef); }
+function qaRef(m, file, lines) {
+  var raw = file + ':' + lines, bad = QA_BAD.indexOf(raw) >= 0;
+  return '<span class="qref' + (bad ? ' bad' : '') + '" tabindex="0" role="note" data-tip="' + h(file + '  ' + lines) + (bad ? '\n（對不上程式碼，請自行確認）' : '')
+    + '" aria-label="出處：' + h(raw) + '">' + file.split(/[\\/]/).pop() + ':' + lines + '</span>';
 }
-function qaRef(m) {
-  var list = m.match(new RegExp(QA_CITE, 'g')).map(function (c) { return c.slice(6, -7); });
-  var bad = list.some(function (c) { return QA_BAD.indexOf(c) >= 0; });
-  var tip = list.map(function (c) { var i = c.lastIndexOf(':'); return c.slice(0, i) + '  ' + c.slice(i + 1); }).join('\n');
-  return '<span class="qref' + (bad ? ' bad' : '') + '" tabindex="0" role="note" data-tip="' + h(tip) + (bad ? '\n（對不上程式碼，請自行確認）' : '')
-    + '" aria-label="出處：' + h(list.join('、')) + '">' + QA_REF_IC + '</span>';
-}
-var QA_REF_IC = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"/></svg>';
 // one tooltip for every cite icon, fixed to the window: the chat log scrolls and would clip a tooltip inside it
 function qaTip(e) {
   var t = document.getElementById('qtip'), ref = e.target.closest && e.target.closest('.qref');
