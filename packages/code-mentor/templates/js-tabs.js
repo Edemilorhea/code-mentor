@@ -247,8 +247,9 @@ function viewLogic() {
     return { node: c, toc: toc };
   }
   if (both) toc += '<div class="grp">邏輯導讀</div>';
-  var sc0 = (G.scenarios || [])[0], hd = document.createElement('p'); hd.className = 'meta';
-  hd.innerHTML = '跟著情境：' + (G.summary ? inl(G.summary) : h(sc0 ? (sc0.title || sc0.id) : '')); c.appendChild(hd);
+  // the page header already shows G.summary, so only name the scenario here
+  var sc0 = (G.scenarios || [])[0];
+  if (sc0) { var hd = document.createElement('p'); hd.className = 'meta'; hd.textContent = '跟著情境：' + (sc0.title || sc0.id); c.appendChild(hd); }
   secs.forEach(function (sec) {
     var own = null, ownSc = null;
     (G.scenarios || []).forEach(function (sc) { (sc.stations || []).forEach(function (s) { if (s.id === sec.station) { own = s; ownSc = sc; } }); });
