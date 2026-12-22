@@ -5,13 +5,13 @@ import { fileURLToPath } from 'node:url';
 // Pure row model for diff rendering. Inlined into the HTML template via pairRows.toString(),
 // so it must not reference anything outside its own body.
 // mode 'sbs': one row per -/+ pair (equal heights by construction); mode 'inline': one row per line.
-// Each note is placed exactly once: below its anchor row in its own column (L=old, R=new),
-// or above the first row of its range when it has `to`.
+// Each note is placed exactly once: above its line (the first row of its range when it has `to`),
+// in its own column (L=old, R=new).
 // Format-only lines (l.f, set by markFormat) pair among themselves and give rows with fmt = true,
 // so a reformatted line never sits next to an unrelated one and the page can fold those rows.
 export function pairRows(hunk, notes, mode) {
   const rows = [];
-  const mk = (l, r, fmt) => ({ l, r, pair: null, fmt, above: { L: [], R: [] }, below: { L: [], R: [] }, inL: false, inR: false });
+  const mk = (l, r, fmt) => ({ l, r, pair: null, fmt, above: { L: [], R: [] }, inL: false, inR: false });
   const src = hunk.lines;
   let i = 0;
   while (i < src.length) {
@@ -52,8 +52,8 @@ export function pairRows(hunk, notes, mode) {
         const c = r[cell];
         if (c && c[key] != null && c[key] >= n.line && c[key] <= n.to) r['in' + col] = true;
       });
-      rows[idx].above[col].push(n);
-    } else rows[idx].below[col].push(n);
+    }
+    rows[idx].above[col].push(n);
   });
   return rows;
 }
@@ -120,7 +120,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const ctx = (o, n) => ({ t: ' ', o, n, s: 'c' });
   const del = (o) => ({ t: '-', o, n: null, s: 'd' });
   const add = (n) => ({ t: '+', o: null, n, s: 'a' });
-  const count = (rows) => rows.reduce((a, r) => a + ['above', 'below'].reduce((b, k) => b + r[k].L.length + r[k].R.length, 0), 0);
+  const count = (rows) => rows.reduce((a, r) => a + r.above.L.length + r.above.R.length, 0);
 
   // 1. context-line note appears exactly once (both modes)
   const h1 = { lines: [ctx(70, 79), ctx(71, 80)] };
@@ -128,12 +128,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   for (const mode of ['sbs', 'inline']) {
     const rows = pairRows(h1, [n1], mode);
     assert.equal(count(rows), 1, mode);
-    assert.equal(rows[0].below.R.length, 1);
-    assert.equal(rows[0].below.L.length, 0);
+    assert.equal(rows[0].above.R.length, 1);
+    assert.equal(rows[0].above.L.length, 0);
   }
   const rowsOld = pairRows(h1, [{ line: 70, side: 'old', text: 'y' }], 'sbs');
   assert.equal(count(rowsOld), 1);
-  assert.equal(rowsOld[0].below.L.length, 1);
+  assert.equal(rowsOld[0].above.L.length, 1);
 
   // 2. new-side note inside an unequal run: right column only, pairing not shifted
   const h2 = { lines: [ctx(83, 97), ...[84, 85, 86, 87].map(del), ...Array.from({ length: 11 }, (_, k) => add(98 + k)), ctx(88, 109)] };
@@ -143,9 +143,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   assert.equal(withNote.length, plain.length);
   assert.equal(withNote.length, 1 + 11 + 1);
   withNote.forEach((r, k) => { assert.equal(r.l, plain[k].l); assert.equal(r.r, plain[k].r); });
-  const hit = withNote.findIndex((r) => r.below.R.length);
+  const hit = withNote.findIndex((r) => r.above.R.length);
   assert.equal(withNote[hit].r.n, 100);
-  assert.equal(withNote[hit].below.L.length, 0);
+  assert.equal(withNote[hit].above.L.length, 0);
   assert.equal(count(withNote), 1);
   assert.equal(withNote[5].l, null); // rows past the 4 deletions have an empty left filler
 
@@ -153,8 +153,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const both = pairRows(h2, [{ line: 85, side: 'old', text: 'a' }, { line: 99, side: 'new', text: 'b' }], 'sbs');
   const row = both.find((r) => r.l && r.l.o === 85);
   assert.equal(row.r.n, 99);
-  assert.equal(row.below.L.length, 1);
-  assert.equal(row.below.R.length, 1);
+  assert.equal(row.above.L.length, 1);
+  assert.equal(row.above.R.length, 1);
   assert.equal(count(both), 2);
 
   // 4. range note: header above first row of its side, tint on covered rows only
@@ -162,6 +162,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   assert.equal(rg.filter((r) => r.above.R.length).length, 1);
   assert.equal(rg.filter((r) => r.inR).length, 3);
   assert.equal(rg.filter((r) => r.inL).length, 0);
+  const one = { line: 99, side: 'new', text: 's' }, span = { line: 99, to: 101, side: 'new', text: 'r' };
+  assert.deepEqual(pairRows(h2, [one, span], 'sbs').find((r) => r.r && r.r.n === 99).above.R, [one, span]);
 
   // 5. markFormat: quotes, wrapping, indentation, trailing comma are formatting; anything else is not
   const grp = (olds, news) => [...olds.map((s, k) => ({ t: '-', o: k + 1, n: null, s })), ...news.map((s, k) => ({ t: '+', o: null, n: k + 1, s }))];

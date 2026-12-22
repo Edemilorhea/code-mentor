@@ -201,10 +201,10 @@ function coreRanges(ns) {
 }
 function inRanges(v, rs) { if (v == null) return false; for (var i = 0; i < rs.length; i++) if (v >= rs[i][0] && v <= rs[i][1]) return true; return false; }
 function rowKept(r, cr) {
-  if (r.above.L.length || r.above.R.length || r.below.L.length || r.below.R.length) return true;
+  if (hasNote(r)) return true;
   return inRanges(r.l && r.l.o, cr.o) || inRanges(r.r && r.r.n, cr.n);
 }
-function hasNote(r) { return !!(r.above.L.length || r.above.R.length || r.below.L.length || r.below.R.length); }
+function hasNote(r) { return !!(r.above.L.length || r.above.R.length); }
 // a format-only row can be hidden unless a note sits on it or covers it
 function fmtRow(r) { return r.fmt && !r.inL && !r.inR && !hasNote(r); }
 // b: block (for unfolded state); focus: fold rows outside annotated ranges;
@@ -236,9 +236,8 @@ function hunkHtml(f, hk, ns, mode, lang, b, focus, hideFmt) {
   function shown(k) { return !focus || (cr ? rowKept(rows[k], cr) : keep[k]); }
   function emit(r) {
     o.push(mode === 'sbs' ? noteRowSbs(r.above.L, r.above.R) : noteRowInline(r.above.L.concat(r.above.R)));
-    var bg = hasNote(r) ? noteBadges(r.above.L.concat(r.above.R, r.below.L, r.below.R)) : '';
+    var bg = hasNote(r) ? noteBadges(r.above.L.concat(r.above.R)) : '';
     o.push(mode === 'sbs' ? rowSbs(r, lang, bg) : rowInline(r, lang, bg));
-    o.push(mode === 'sbs' ? noteRowSbs(r.below.L, r.below.R) : noteRowInline(r.below.L.concat(r.below.R)));
   }
   while (i < rows.length) {
     if (shown(i)) { emit(rows[i++]); continue; }
