@@ -151,7 +151,7 @@ code-mentor 只負責 diff 的收集、渲染與覆蓋檢查。講解內容由�
 - 若目前就在建立基準分支，工具會報錯。請改用 `--base` 或 `--mr`。
 - MR 網址取 iid：`/-/merge_requests/123` 或 `/pull/123` 最後的數字。用 `git remote -v` 比對網址的主機或路徑，選出 `--remote`（預設 `origin`）。
 - MR 模式會 fetch `merge-requests/<iid>/head`（失敗再試 `pull/<iid>/head`）。目標分支優先順序：`--target`、`glab`／`gh` 查到的值、原有預設分支偵測。
-- MR 已合併時，起點取自 GitLab 記錄的 `diff_refs.base_sha`（需要 `glab` 已登入），因為合併後 merge-base 會等於 MR head。
+- MR 已合併時，起點取自 GitLab 記錄的 `diff_refs.base_sha`（需要 `glab` 已登入），因為用 merge commit 合併後 merge-base 會等於 MR head。
 - 符合 `.gitignore` 的檔案不會進導讀，就算它已被 git 追蹤。`collect` 會印出排除了哪些。使用者要看它們時加 `--include-ignored`。
 - **寫 guide.json 之前，一定先告訴使用者**這次用了什麼比較：base、merge-base sha、檔案數、被排除的檔案數（`collect` 開頭會印出）。
 

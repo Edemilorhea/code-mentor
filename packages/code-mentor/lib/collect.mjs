@@ -101,14 +101,14 @@ function mrTarget(opts, mr, remote, cwd) {
   return tref;
 }
 
-// One MR/PR resolved to refs. A merged MR is already inside its target, so merge-base(target, head) is the head and the diff is empty;
-// the pre-merge start survives only in the forge's record (GitLab diff_refs.base_sha), so a merged MR starts there.
+// One MR/PR resolved to refs. After a merge commit the head is inside the target, so merge-base(target, head) is the head and the diff is empty;
+// the pre-merge start survives in the forge's record (GitLab diff_refs.base_sha), so a merged MR starts there unless --target names another branch.
 function mrRange(opts, mr, meta, remote, cwd) {
-  const base = mrTarget(opts, mr, remote, cwd); // target first: a merged MR's head is then local even when its MR ref is gone from the remote
+  const base = mrTarget(opts, mr, remote, cwd); // target first: it brings a merge-committed head along even when the MR ref is gone from the remote
   const merged = meta.state === 'merged';
   let head;
   try { head = fetchMr(remote, mr.iid, cwd); } catch (e) { if (!merged || !meta.sha || !refExists(meta.sha, cwd)) throw e; head = meta.sha; }
-  const recorded = merged && meta.baseSha && refExists(meta.baseSha, cwd) ? meta.baseSha : null;
+  const recorded = merged && (!opts.target || opts.target === meta.target) && meta.baseSha && refExists(meta.baseSha, cwd) ? meta.baseSha : null;
   if (recorded) mr.merged = true;
   return { base, head, mb: tryGit(['merge-base', recorded || base, head], cwd) };
 }
@@ -118,7 +118,7 @@ function mergedMrLines(branch, cwd) {
   let list = [];
   if (branch !== 'HEAD') try { list = JSON.parse(cli('glab', ['mr', 'list', '--merged', '--source-branch', branch, '--output', 'json'], cwd) || '[]'); } catch { /* not JSON: same as none */ }
   if (!Array.isArray(list) || !list.length) return [
-    '查不到這個分支已合併的 MR（glab 未安裝、未登入、不是 GitLab，或這個分支沒有 MR）。',
+    '查不到這個分支已合併的 MR（glab 未安裝、未登入、不是 GitLab、目前是 detached HEAD，或這個分支沒有 MR）。',
     '可用的指令：',
     '  知道 MR 編號時：code-mentor collect --mr <iid>',
     '  指定合併前的起點：code-mentor collect --base <合併前的 SHA>',
@@ -217,10 +217,11 @@ export function collect(opts, cwd = process.cwd()) {
     const iid = String(opts.mr).replace(/\D/g, '');
     if (!iid) throw new Error('--mr 需要數字 iid');
     const remote = opts.remote || 'origin';
-    const { state, sha, baseSha, ...info } = mrMeta(iid, cwd);
+    const meta = mrMeta(iid, cwd);
+    const { state, sha, baseSha, ...info } = meta;
     mr = { iid: +iid, ...info };
     mrState = state;
-    ({ base, head: headRef, mb } = mrRange(opts, mr, { state, sha, baseSha }, remote, cwd));
+    ({ base, head: headRef, mb } = mrRange(opts, mr, meta, remote, cwd));
     if (!mb) throw new Error(`${base} 與 MR 沒有共同祖先`);
     target = `MR !${iid}`;
     text = git(['diff', ...flags, mb, headRef], cwd);
@@ -273,7 +274,7 @@ export function collect(opts, cwd = process.cwd()) {
     ].join('\n'));
     throw new Error([
       '這個分支沒有可比對的修改，沒有寫入任何檔案。',
-      `- 基準 ${base}，merge-base ${short(mb)}，目前 HEAD ${short(headSha)}${same ? '（兩者相同：HEAD 的 commit 都已經在基準裡）' : '（兩者不同，但內容沒有差異）'}`,
+      `- 基準 ${base}，merge-base ${short(mb)}，目前 HEAD ${short(headSha)}${same ? '（兩者相同：HEAD 的 commit 都已經在基準裡）' : '（兩者不同，但比對結果沒有差異）'}`,
       opts['no-worktree'] ? '- 沒有比對未提交的修改（--no-worktree）' : uncommitted ? '- 工作目錄的未提交修改沒有可收錄的內容' : '- 工作目錄沒有未提交的修改',
       ...mergedMrLines(branch, cwd),
     ].join('\n'));
