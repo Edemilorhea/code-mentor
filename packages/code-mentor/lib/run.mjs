@@ -12,6 +12,7 @@ export function runCollect(opts, cwd) {
   const out = src.mode === 'module'
     ? [`模組 ${src.paths.join(', ') || '（只取 MR 變更檔）'}${src.mrs ? `　MR ${src.mrs.map((m) => '!' + m.iid).join(', ')}` : ''}　內容來源 ${src.at || '工作目錄'}　${diff.files.length} 個檔案${diff.uncommitted ? '（含未 commit 的修改）' : ''}\n`, table(diff)]
     : [`基準 ${diff.base}　merge-base ${diff.baseline} → ${diff.target}　${diff.files.length} 個檔案${src.mr ? `　MR !${src.mr.iid} ${src.mr.title || ''}` : ''}\n`, table(diff)];
+  if (src.mr?.merged) out.splice(1, 0, `MR !${src.mr.iid} 已合併：範圍取自 GitLab 記錄的起點（diff_refs.base_sha）`);
   if (diff.missing?.length) out.push(`\n${diff.missing.length} 個檔案在 ${src.at || '工作目錄'} 已不存在，沒有收錄：`, ...diff.missing);
   if (diff.ignored.length > 0) {
     out.push(`\n已排除 ${diff.ignored.length} 個符合 .gitignore 的檔案（加 --include-ignored 可保留）：`);

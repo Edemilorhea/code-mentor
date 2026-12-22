@@ -593,6 +593,16 @@ assert.ok(buildHtml(diff, base()).includes('function markFormat('), 'html inline
     collect({}, repo);
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(sd, 's1.json'), 'utf8')).hunks, ['f3#1'], 'station file refs follow a re-collect');
     assert.deepEqual(JSON.parse(fs.readFileSync(guideN, 'utf8')).scenarios[0].stations[0].hunks, ['f3#1'], 'guide.json refs follow too');
+
+    // a branch merged back into its base has nothing to compare: stop before writing; uncommitted work is still collected
+    g('checkout', '-q', 'main'); g('branch', 'feature/m', 'main'); g('checkout', '-q', 'feature/m'); commit('m.txt', 'm\n');
+    g('checkout', '-q', 'main'); g('merge', '-q', '--no-ff', 'feature/m', '-m', 'merge'); g('checkout', '-q', 'feature/m');
+    const before = current();
+    assert.throws(() => collect({}, repo), /沒有可比對的修改/, 'merged branch: empty diff throws');
+    assert.equal(current(), before, 'empty diff: current unchanged');
+    assert.ok(!fs.readdirSync(docs).some((n) => n.startsWith('feature-m-')), 'empty diff: no folder written');
+    fs.writeFileSync(path.join(repo, 'u.txt'), 'u\n');
+    assert.deepEqual(collect({}, repo).diff.files.map((f) => f.path), ['u.txt'], 'merged branch with uncommitted work');
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }

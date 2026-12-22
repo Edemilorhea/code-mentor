@@ -40,6 +40,7 @@ permission:
 - 同一個分支預設沿用並覆蓋既有資料夾。只有使用者說「開新副本」「另存一份」時，`collect` 才加 `--new`（工具參數 `new: true`）。
 - 不 commit、不 push、不切分支、不 fetch 以外的遠端操作。
 - collect 說無法確認基準時，不要自己猜基準分支。把錯誤訊息轉給使用者，請他給 `--base`。
+- collect 說沒有可比對的修改時，照 skill「選擇比較範圍」的「collect 說沒有可比對的修改」判斷，不要自己猜基準重試。
 - 不用 shell 讀整份 `diff.json` 或一次讀大量原始檔。看 diff 用 `show`。
 - `check` 沒有 0 錯誤前不要 `build`，也不要用 `force` 繞過。
 - `code-mentor` 指令一律單獨一行執行：不包 `foreach`、不用變數、不用 `;` 串接，路徑直接寫進指令。其他寫法對不上權限規則，會停下來等使用者確認。

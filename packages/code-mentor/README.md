@@ -288,7 +288,7 @@ AI 會直接列出怎麼下 prompt：三個等級、怎麼指定範圍、範例�
 
 符合 `.gitignore` 的檔案預設不進導讀，就算它已經被 git 追蹤。`collect` 會印出排除了哪些，報告標頭也會顯示數量。
 
-分支模式會從本機 reflog 讀取目前分支建立時的基準，避免把預設分支（例如 `main`）誤當成實際基準。`--base <ref>` 可明確覆寫。若 reflog 證據不存在、已過期或有歧義，工具會停止並要求指定 `--base`，不會猜測。
+分支模式會從本機 reflog 讀取目前分支建立時的基準，避免把預設分支（例如 `main`）誤當成實際基準。`--base <ref>` 可明確覆寫。若 reflog 證據不存在、已過期或有歧義，工具會停止並要求指定 `--base`，不會猜測。已合併的 MR 用 `--mr` 或 `--module-mr` 導讀時，起點取自 GitLab 記錄的 `diff_refs.base_sha`（需要 `glab` 已登入）。
 
 MR 模式會用 `git fetch` 抓 GitLab 的 `merge-requests/<iid>/head`，抓不到再試 GitHub 的 `pull/<iid>/head`。有裝 [`glab`](https://gitlab.com/gitlab-org/cli) 或 [`gh`](https://cli.github.com/) 時，會順便讀 MR 的標題、描述和目標分支。
 
@@ -403,6 +403,8 @@ code-mentor-shelf open ".code-mentor/output/docs/<資料夾>"
 ## 常見問題
 
 **無法確認分支建立基準／reflog 證據不明確**：用 `--base <ref>` 指定。Git reflog 可能因過期或清理而缺少建立紀錄。**目前就在建立基準分支上**：請用 `--base <ref>` 指定比較基準，或用 `--mr` 看某個 MR。
+
+**沒有可比對的修改**：分支多半已經合併回基準分支，`collect` 不會寫任何檔案。用 `--mr <iid>` 導讀那個 MR，或用 `--base <合併前的 SHA>` 指定起點。
 
 **MR 抓不到**：你的 GitLab 可能沒開放 MR ref。改用 `--range origin/<目標分支>..origin/<MR 分支>`。
 

@@ -151,8 +151,22 @@ code-mentor 只負責 diff 的收集、渲染與覆蓋檢查。講解內容由�
 - 若目前就在建立基準分支，工具會報錯。請改用 `--base` 或 `--mr`。
 - MR 網址取 iid：`/-/merge_requests/123` 或 `/pull/123` 最後的數字。用 `git remote -v` 比對網址的主機或路徑，選出 `--remote`（預設 `origin`）。
 - MR 模式會 fetch `merge-requests/<iid>/head`（失敗再試 `pull/<iid>/head`）。目標分支優先順序：`--target`、`glab`／`gh` 查到的值、原有預設分支偵測。
+- MR 已合併時，起點取自 GitLab 記錄的 `diff_refs.base_sha`（需要 `glab` 已登入），因為合併後 merge-base 會等於 MR head。
 - 符合 `.gitignore` 的檔案不會進導讀，就算它已被 git 追蹤。`collect` 會印出排除了哪些。使用者要看它們時加 `--include-ignored`。
 - **寫 guide.json 之前，一定先告訴使用者**這次用了什麼比較：base、merge-base sha、檔案數、被排除的檔案數（`collect` 開頭會印出）。
+
+### collect 說沒有可比對的修改
+
+`collect` 算出 0 個檔案時會停止，不寫任何檔案，並印出事實：基準、merge-base、HEAD、這個分支已合併的 MR。最常見的原因是分支已經合併回基準分支。工具不替你選範圍，照下表判斷：
+
+| collect 印出的事實 | 你的動作 |
+|---|---|
+| 只有一個已合併的 MR，而且它的 head 等於目前 HEAD | 執行 `code-mentor collect --mr <iid>`，並告訴使用者改用了這個 MR 的範圍 |
+| 有多個已合併的 MR，或沒有一個的 head 等於目前 HEAD | 列出這些 MR，只問一題：要看哪一個，還是合起來看整個功能（`--module-mr <iid,iid>`） |
+| 查不到 MR | 把訊息轉給使用者，請他給 MR 編號或 `--base <合併前的 SHA>` |
+
+- 使用者要接著更新這個分支原本的報告時，用 `code-mentor collect --base <起點 SHA>`（起點印在 MR 那一行）。`--mr` 會寫到 MR 自己的資料夾。
+- 不要自己挑一個看起來合理的基準重試。
 
 ## 流程
 

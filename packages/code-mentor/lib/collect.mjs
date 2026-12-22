@@ -72,7 +72,7 @@ function cli(cmd, args, cwd) {
 
 function mrMeta(iid, cwd) {
   const gl = cli('glab', ['mr', 'view', String(iid), '--output', 'json'], cwd);
-  if (gl) try { const j = JSON.parse(gl); return { title: j.title, description: j.description, url: j.web_url, author: j.author?.username, target: j.target_branch }; } catch { /* fall through */ }
+  if (gl) try { const j = JSON.parse(gl); return { title: j.title, description: j.description, url: j.web_url, author: j.author?.username, target: j.target_branch, state: j.state, sha: j.sha, baseSha: j.diff_refs?.base_sha }; } catch { /* fall through */ }
   const gh = cli('gh', ['pr', 'view', String(iid), '--json', 'baseRefName,title,body,url,author'], cwd);
   if (gh) try { const j = JSON.parse(gh); return { title: j.title, description: j.body, url: j.url, author: j.author?.login, target: j.baseRefName }; } catch { /* fall through */ }
   return {};
@@ -101,6 +101,39 @@ function mrTarget(opts, mr, remote, cwd) {
   return tref;
 }
 
+// One MR/PR resolved to refs. A merged MR is already inside its target, so merge-base(target, head) is the head and the diff is empty;
+// the pre-merge start survives only in the forge's record (GitLab diff_refs.base_sha), so a merged MR starts there.
+function mrRange(opts, mr, meta, remote, cwd) {
+  const base = mrTarget(opts, mr, remote, cwd); // target first: a merged MR's head is then local even when its MR ref is gone from the remote
+  const merged = meta.state === 'merged';
+  let head;
+  try { head = fetchMr(remote, mr.iid, cwd); } catch (e) { if (!merged || !meta.sha || !refExists(meta.sha, cwd)) throw e; head = meta.sha; }
+  const recorded = merged && meta.baseSha && refExists(meta.baseSha, cwd) ? meta.baseSha : null;
+  if (recorded) mr.merged = true;
+  return { base, head, mb: tryGit(['merge-base', recorded || base, head], cwd) };
+}
+
+// Facts for a branch whose diff is empty; the caller of collect picks the range, so nothing is chosen here.
+function mergedMrLines(branch, cwd) {
+  let list = [];
+  if (branch !== 'HEAD') try { list = JSON.parse(cli('glab', ['mr', 'list', '--merged', '--source-branch', branch, '--output', 'json'], cwd) || '[]'); } catch { /* not JSON: same as none */ }
+  if (!Array.isArray(list) || !list.length) return [
+    '查不到這個分支已合併的 MR（glab 未安裝、未登入、不是 GitLab，或這個分支沒有 MR）。',
+    '可用的指令：',
+    '  知道 MR 編號時：code-mentor collect --mr <iid>',
+    '  指定合併前的起點：code-mentor collect --base <合併前的 SHA>',
+  ];
+  const head = tryGit(['rev-parse', 'HEAD'], cwd);
+  return [
+    '這個分支已合併的 MR：',
+    ...list.slice(0, 10).map((m) => `  !${m.iid}  ${String(m.merged_at || '').slice(0, 10)}  → ${m.target_branch}  head ${String(m.sha || '').slice(0, 10)}${m.sha === head ? '（等於目前 HEAD）' : ''}  起點 ${mrMeta(m.iid, cwd).baseSha?.slice(0, 10) || '查不到'}  ${m.title}`),
+    '可用的指令：',
+    '  導讀其中一個 MR：code-mentor collect --mr <iid>',
+    '  多個 MR 合起來看整個功能：code-mentor collect --module-mr <iid,iid>',
+    '  沿用這個分支原本的報告資料夾：code-mentor collect --base <起點 SHA>',
+  ];
+}
+
 const zList = (s) => (s || '').split('\0').filter(Boolean);
 const logLines = (out) => (out || '').split('\n').filter(Boolean).map((l) => { const [h, ...s] = l.split('\t'); return { hash: h, subject: s.join('\t') }; });
 
@@ -115,11 +148,9 @@ function collectModule(opts, cwd, root, branch) {
 
   const mrs = [], changed = new Set(), commits = [];
   for (const iid of iids) {
-    const head = fetchMr(remote, iid, cwd);
     const meta = mrMeta(iid, cwd);
     const mr = { iid: +iid, title: meta.title, url: meta.url, author: meta.author, target: meta.target };
-    const base = mrTarget(opts, mr, remote, cwd);
-    const mb = tryGit(['merge-base', base, head], cwd);
+    const { base, head, mb } = mrRange(opts, mr, meta, remote, cwd);
     if (!mb) throw new Error(`${base} 與 MR !${iid} 沒有共同祖先`);
     mr.head = (tryGit(['rev-parse', head], cwd) || head).slice(0, 10);
     for (const p of zList(git(['diff', '--name-only', '-z', mb, head], cwd))) changed.add(p);
@@ -179,17 +210,17 @@ export function collect(opts, cwd = process.cwd()) {
 
   const flags = ['-M', '--no-color', '--no-textconv', '-U3', ...(opts['keep-cr'] ? [] : ['--ignore-cr-at-eol'])];
   const branch = tryGit(['rev-parse', '--abbrev-ref', 'HEAD'], cwd) || 'HEAD';
-  let mode, base, headRef = 'HEAD', mb, target, uncommitted = false, text, untracked = [], mr = null;
+  let mode, base, headRef = 'HEAD', mb, target, uncommitted = false, text, untracked = [], mr = null, mrState;
 
   if (opts.mr) {
     mode = 'mr';
     const iid = String(opts.mr).replace(/\D/g, '');
     if (!iid) throw new Error('--mr 需要數字 iid');
     const remote = opts.remote || 'origin';
-    headRef = fetchMr(remote, iid, cwd);
-    mr = { iid: +iid, ...mrMeta(iid, cwd) };
-    base = mrTarget(opts, mr, remote, cwd);
-    mb = tryGit(['merge-base', base, headRef], cwd);
+    const { state, sha, baseSha, ...info } = mrMeta(iid, cwd);
+    mr = { iid: +iid, ...info };
+    mrState = state;
+    ({ base, head: headRef, mb } = mrRange(opts, mr, { state, sha, baseSha }, remote, cwd));
     if (!mb) throw new Error(`${base} 與 MR 沒有共同祖先`);
     target = `MR !${iid}`;
     text = git(['diff', ...flags, mb, headRef], cwd);
@@ -227,6 +258,25 @@ export function collect(opts, cwd = process.cwd()) {
       if (buf.includes(0)) continue; // skip binaries
       files.push(addedFile(p, buf.toString('utf8')));
     } catch { /* unreadable: skip */ }
+  }
+  // An empty diff stops here, before save(): an empty report would also turn an existing guide's references into gone:.
+  if (!files.length) {
+    if (mode === 'range') throw new Error(`range ${opts.range} 沒有差異，沒有寫入任何檔案。`);
+    const headSha = tryGit(['rev-parse', headRef], cwd) || headRef;
+    const short = (c) => c.slice(0, 10), same = mb === headSha;
+    if (mode === 'mr') throw new Error([
+      `MR !${mr.iid} 沒有可比對的修改，沒有寫入任何檔案。`,
+      same ? `- 目標 ${base}，merge-base 與 MR head 相同（${short(mb)}）：MR 的 commit 都已經在目標分支裡`
+        : `- 目標 ${base}，merge-base ${short(mb)} 與 MR head ${short(headSha)} 不同，但內容沒有差異`,
+      `- MR 狀態：${mrState || '查不到（glab 未安裝、未登入，或不是 GitLab）'}`,
+      '已合併的 MR 要靠 GitLab 記錄的起點（diff_refs.base_sha）才能還原範圍。請確認 glab 已登入後重試，或指定範圍：code-mentor collect --range <起點>..<終點>',
+    ].join('\n'));
+    throw new Error([
+      '這個分支沒有可比對的修改，沒有寫入任何檔案。',
+      `- 基準 ${base}，merge-base ${short(mb)}，目前 HEAD ${short(headSha)}${same ? '（兩者相同：HEAD 的 commit 都已經在基準裡）' : '（兩者不同，但內容沒有差異）'}`,
+      opts['no-worktree'] ? '- 沒有比對未提交的修改（--no-worktree）' : uncommitted ? '- 工作目錄的未提交修改沒有可收錄的內容' : '- 工作目錄沒有未提交的修改',
+      ...mergedMrLines(branch, cwd),
+    ].join('\n'));
   }
   // shortcut: uses the current checkout's ignore rules, also in --mr/--range mode; read rules from the target ref if that ever differs.
   const ignored = [];
