@@ -505,7 +505,7 @@ assert.ok(buildHtml(diff, base()).includes('function markFormat('), 'html inline
 // output folders: one per branch, reused on re-collect, --new opens -N, an explicit dir stays pinned (what serve relies on)
 {
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'cm-selftest-'));
-  const g = (...a) => execFileSync('git', a, { cwd: repo, stdio: ['ignore', 'pipe', 'ignore'] });
+  const g = (...a) => execFileSync('git', a, { windowsHide: true, cwd: repo, stdio: ['ignore', 'pipe', 'ignore'] });
   const commit = (file, text) => { fs.writeFileSync(path.join(repo, file), text); g('add', '.'); g('commit', '-q', '-m', file); };
   const docs = path.join(repo, '.code-mentor', 'output', 'docs');
   const current = () => fs.readFileSync(path.join(repo, '.code-mentor', 'current'), 'utf8').trim();

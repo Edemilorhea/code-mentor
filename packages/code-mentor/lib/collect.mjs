@@ -67,7 +67,7 @@ function createdBase(cwd, branch) {
 
 // Run an optional CLI (glab/gh); null when missing or failing.
 function cli(cmd, args, cwd) {
-  try { return execFileSync(cmd, args, { cwd, encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return null; }
+  try { return execFileSync(cmd, args, { windowsHide: true, cwd, encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return null; }
 }
 
 function mrMeta(iid, cwd) {
@@ -290,7 +290,7 @@ export function collect(opts, cwd = process.cwd()) {
   const ignored = [];
   if (!opts['include-ignored'] && files.length) {
     let out = '';
-    try { out = execFileSync('git', ['check-ignore', '--no-index', '-z', '--stdin'], { cwd, encoding: 'utf8', input: files.map((f) => f.path).join('\0') + '\0', stdio: ['pipe', 'pipe', 'ignore'] }); } catch { /* exit 1 = nothing ignored; other failures: keep all files */ }
+    try { out = execFileSync('git', ['check-ignore', '--no-index', '-z', '--stdin'], { windowsHide: true, cwd, encoding: 'utf8', input: files.map((f) => f.path).join('\0') + '\0', stdio: ['pipe', 'pipe', 'ignore'] }); } catch { /* exit 1 = nothing ignored; other failures: keep all files */ }
     const hit = new Set(out.split('\0').filter(Boolean));
     if (hit.size) { ignored.push(...files.filter((f) => hit.has(f.path)).map((f) => f.path)); files = files.filter((f) => !hit.has(f.path)); }
   }
