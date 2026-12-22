@@ -603,6 +603,15 @@ assert.ok(buildHtml(diff, base()).includes('function markFormat('), 'html inline
     assert.ok(!fs.readdirSync(docs).some((n) => n.startsWith('feature-m-')), 'empty diff: no folder written');
     fs.writeFileSync(path.join(repo, 'u.txt'), 'u\n');
     assert.deepEqual(collect({}, repo).diff.files.map((f) => f.path), ['u.txt'], 'merged branch with uncommitted work');
+
+    // every changed file ignored: same stop; --include-ignored keeps it
+    fs.rmSync(path.join(repo, 'u.txt'));
+    fs.appendFileSync(path.join(repo, '.git', 'info', 'exclude'), 'skip.txt\n');
+    g('checkout', '-q', '-b', 'feature/i', 'main'); fs.writeFileSync(path.join(repo, 'skip.txt'), 's\n'); g('add', '-f', 'skip.txt'); g('commit', '-q', '-m', 'skip');
+    const kept = current();
+    assert.throws(() => collect({}, repo), /都符合 \.gitignore[\s\S]*skip\.txt/, 'all files ignored throws');
+    assert.equal(current(), kept, 'all ignored: current unchanged');
+    assert.deepEqual(collect({ 'include-ignored': true }, repo).diff.files.map((f) => f.path), ['skip.txt'], '--include-ignored keeps it');
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }

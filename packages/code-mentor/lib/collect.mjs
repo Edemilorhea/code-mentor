@@ -113,6 +113,17 @@ function mrRange(opts, mr, meta, remote, cwd) {
   return { base, head, mb: tryGit(['merge-base', recorded || base, head], cwd) };
 }
 
+function emptyMrMessage(iid, base, mb, head, state, cwd) {
+  const headSha = tryGit(['rev-parse', head], cwd) || head;
+  return [
+    `MR !${iid} 沒有可比對的修改，沒有寫入任何檔案。`,
+    mb === headSha ? `- 目標 ${base}，merge-base 與 MR head 相同（${mb.slice(0, 10)}）：MR 的 commit 都已經在目標分支裡`
+      : `- 目標 ${base}，merge-base ${mb.slice(0, 10)} 與 MR head ${headSha.slice(0, 10)} 不同，但內容沒有差異`,
+    `- MR 狀態：${state || '查不到（glab 未安裝、未登入，或不是 GitLab）'}`,
+    '已合併的 MR 要靠 GitLab 記錄的起點（diff_refs.base_sha）才能還原範圍。請確認 glab 已登入後重試',
+  ].join('\n');
+}
+
 // Facts for a branch whose diff is empty; the caller of collect picks the range, so nothing is chosen here.
 function mergedMrLines(branch, cwd) {
   let list = [];
@@ -153,7 +164,9 @@ function collectModule(opts, cwd, root, branch) {
     const { base, head, mb } = mrRange(opts, mr, meta, remote, cwd);
     if (!mb) throw new Error(`${base} 與 MR !${iid} 沒有共同祖先`);
     mr.head = (tryGit(['rev-parse', head], cwd) || head).slice(0, 10);
-    for (const p of zList(git(['diff', '--name-only', '-z', mb, head], cwd))) changed.add(p);
+    const names = zList(git(['diff', '--name-only', '-z', mb, head], cwd));
+    if (!names.length) throw new Error(`${emptyMrMessage(iid, base, mb, head, meta.state, cwd)}。`);
+    for (const p of names) changed.add(p);
     commits.push(...logLines(tryGit(['log', '--format=%h%x09%s', `${mb}..${head}`], cwd)));
     mrs.push(mr);
   }
@@ -263,15 +276,9 @@ export function collect(opts, cwd = process.cwd()) {
   // An empty diff stops here, before save(): an empty report would also turn an existing guide's references into gone:.
   if (!files.length) {
     if (mode === 'range') throw new Error(`range ${opts.range} 沒有差異，沒有寫入任何檔案。`);
+    if (mode === 'mr') throw new Error(`${emptyMrMessage(mr.iid, base, mb, headRef, mrState, cwd)}，或指定範圍：code-mentor collect --range <起點>..<終點>`);
     const headSha = tryGit(['rev-parse', headRef], cwd) || headRef;
     const short = (c) => c.slice(0, 10), same = mb === headSha;
-    if (mode === 'mr') throw new Error([
-      `MR !${mr.iid} 沒有可比對的修改，沒有寫入任何檔案。`,
-      same ? `- 目標 ${base}，merge-base 與 MR head 相同（${short(mb)}）：MR 的 commit 都已經在目標分支裡`
-        : `- 目標 ${base}，merge-base ${short(mb)} 與 MR head ${short(headSha)} 不同，但內容沒有差異`,
-      `- MR 狀態：${mrState || '查不到（glab 未安裝、未登入，或不是 GitLab）'}`,
-      '已合併的 MR 要靠 GitLab 記錄的起點（diff_refs.base_sha）才能還原範圍。請確認 glab 已登入後重試，或指定範圍：code-mentor collect --range <起點>..<終點>',
-    ].join('\n'));
     throw new Error([
       '這個分支沒有可比對的修改，沒有寫入任何檔案。',
       `- 基準 ${base}，merge-base ${short(mb)}，目前 HEAD ${short(headSha)}${same ? '（兩者相同：HEAD 的 commit 都已經在基準裡）' : '（兩者不同，但比對結果沒有差異）'}`,
@@ -287,6 +294,13 @@ export function collect(opts, cwd = process.cwd()) {
     const hit = new Set(out.split('\0').filter(Boolean));
     if (hit.size) { ignored.push(...files.filter((f) => hit.has(f.path)).map((f) => f.path)); files = files.filter((f) => !hit.has(f.path)); }
   }
+  if (!files.length) throw new Error([
+    '沒有可比對的修改，沒有寫入任何檔案。',
+    `- 比對到的 ${ignored.length} 個檔案都符合 .gitignore，已全部排除：`,
+    ...ignored.slice(0, 10).map((p) => '  ' + p),
+    ...(ignored.length > 10 ? [`  …還有 ${ignored.length - 10} 個`] : []),
+    '要保留它們：加 --include-ignored',
+  ].join('\n'));
   finalize(files);
 
   // Full new-file content so the report can expand context between hunks.
