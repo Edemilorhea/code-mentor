@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { baseCss, rewrapHtml, runBuild, rootOf, viewerStamp } from '@edemilorhea/code-mentor/api';
-import { ask, qaDir, state as qaState } from './qa.mjs';
-import { answerQueue, pool } from './answer-queue.mjs';
+import { ask, purge, qaDir, state as qaState, unarchive } from './qa.mjs';
+import { answerQueue, archiveThread, pool } from './answer-queue.mjs';
 import { HOME, LOCK, STATE, VERSION, alive, readJson, reportDir, reportId, writeJson } from './home.mjs';
 import { openLibrary } from './library.mjs';
 
@@ -260,7 +260,23 @@ export function startServer(opts = {}) {
       return res.end(`找不到報告資料夾，書架上也沒有這份報告的保存版本：${lib.report(id)?.dir ?? ''}`);
     }
     if (sub === '/__events' && req.method === 'GET') return listen(req, res, r.id);
-    if (sub === '/api/qa' && req.method === 'GET') return sendJson(res, 200, { ...(r.queue?.snapshot() ?? qaState(r.dir)), ...(r.error ? { error: r.error } : {}), workDir: r.dir });
+    if (sub === '/api/qa' && req.method === 'GET') {
+      let s;
+      // e.g. a broken archived.json: show why and no history, never crash the server
+      try { s = r.queue?.snapshot() ?? qaState(r.dir); }
+      catch (e) { s = { questions: [], answers: [], progress: {}, mode: r.queue ? 'serve' : 'manual', listening: false, error: e.message }; }
+      return sendJson(res, 200, { ...s, ...(r.error ? { error: r.error } : {}), workDir: r.dir });
+    }
+    if (['/api/archive', '/api/unarchive', '/api/purge'].includes(sub) && req.method === 'POST') {
+      return postJson(req, res, ({ thread }) => {
+        if (r.error) throw Object.assign(new Error(r.error), { status: 503 });
+        const done = sub === '/api/unarchive' ? unarchive(r.dir, thread)
+          : sub === '/api/purge' ? purge(r.dir, thread)
+          : r.queue ? r.queue.archive(thread) : archiveThread(r.dir, r.root, thread);
+        r.notify();
+        return done;
+      });
+    }
     if ((sub === '/api/ask' || sub === '/api/retry') && req.method === 'POST') {
       return postJson(req, res, (body) => {
         if (r.error) throw Object.assign(new Error(r.error), { status: 503 });

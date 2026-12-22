@@ -5,7 +5,7 @@
 // is one conversation (thread): follow-up questions go to the same thread, so the AI reads them with the earlier ones.
 // QA_BASE is this report's API prefix (/r/<id>/), set by the server just before this script.
 var QA = null, QA_SEQ = 0, QA_CUR = null, QA_SEEN = Object.create(null);
-var QA_SENDING = new Set(), QA_RETRYING = new Map();
+var QA_SENDING = new Set(), QA_RETRYING = new Map(), QA_FILING = new Set();
 function qaOn() { return !!QA && QA_EN; }
 function qaBlocked() { return QA.mode === 'serve' && !!QA.error; }
 function qaStation(el) { var c = el.closest('.card'); return c && /^s-/.test(c.id) ? c.id.slice(2) : ''; }
@@ -14,7 +14,8 @@ function qaThread(key) {
   return key.length <= 300 ? key : key.slice(0, 2) + qaHash(key) + ':' + qaHash(key.split('').reverse().join(''));
 }
 function qaAnswers() { var a = Object.create(null); QA.answers.forEach(function (x) { a[x.id] = x; }); return a; }
-function qaOf(thread) { return QA.questions.filter(function (q) { return q.thread === thread; }); }
+function qaOf(thread) { return QA.questions.filter(function (q) { return q.thread === thread && !q.archived; }); }
+function qaArchivedOf(thread) { return QA.questions.filter(function (q) { return q.thread === thread && q.archived; }); }
 // the context a 問答 button stands for: a station heading, or one note (its file, lines and text)
 function qaCtxOf(btn) {
   var st = qaStation(btn), card = btn.closest('.card'), nb = btn.closest('.nb');
@@ -174,16 +175,26 @@ function qaSize() {
 function qaGrow(ta) { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, 200) + 'px'; }
 function qaPanel() {
   var p = document.getElementById('qchat'); if (p) return p;
-  document.body.insertAdjacentHTML('beforeend', '<div class="qmask" id="qmask" hidden></div><section class="qchat" id="qchat" role="dialog" aria-label="問答" hidden><header><div class="qt"><b></b><span></span></div><button type="button" class="qsize"></button><button type="button" class="qclose" aria-label="關閉" title="關閉（Esc）">✕</button></header><div class="qlog" aria-live="polite"></div><footer><div class="qbox"><textarea rows="1" aria-label="你的問題" placeholder="問這裡的問題… Enter 送出、Shift+Enter 換行"></textarea><button type="button" class="qsend" title="送出（Enter）">送出</button></div><div class="qhint"></div></footer></section>');
+  document.body.insertAdjacentHTML('beforeend', '<div class="qmask" id="qmask" hidden></div><section class="qchat" id="qchat" role="dialog" aria-label="問答" hidden><header><div class="qt"><b></b><span></span></div><button type="button" class="qarch" title="清空畫面並收起這段對話；AI 會從頭開始，之後可以還原">封存</button><button type="button" class="qsize"></button><button type="button" class="qclose" aria-label="關閉" title="關閉（Esc）">✕</button></header><div class="qlog" aria-live="polite"></div><footer><div class="qbox"><textarea rows="1" aria-label="你的問題" placeholder="問這裡的問題… Enter 送出、Shift+Enter 換行"></textarea><button type="button" class="qsend" title="送出（Enter）">送出</button></div><div class="qhint"></div></footer></section>');
   p = document.getElementById('qchat');
   var ta = p.querySelector('textarea');
   p.querySelector('.qclose').addEventListener('click', qaClose);
   document.getElementById('qmask').addEventListener('click', qaClose);
   p.querySelector('.qsize').addEventListener('click', function () { QA_FULL = !QA_FULL; lsSet('dg.qafull', QA_FULL ? '' : 'off'); qaSize(); ta.focus(); });
   p.querySelector('.qsend').addEventListener('click', qaSend);
+  p.querySelector('.qarch').addEventListener('click', function () { qaFile('archive'); });
+  // toggle does not bubble: capture it, so the archived list stays open or closed when the log is drawn again
+  p.querySelector('.qlog').addEventListener('toggle', function (e) {
+    if (QA_CUR && e.target.isConnected && e.target.matches('.qold')) QA_CUR.oldOpen = e.target.open;
+  }, true);
   p.querySelector('.qlog').addEventListener('click', function (e) {
     var retry = e.target.closest('.qretry'), cites = e.target.closest('.qcites-open');
     if (retry && !retry.disabled) qaRetry(retry.dataset.id);
+    if (e.target.closest('.qrestore')) qaFile('unarchive');
+    if (e.target.closest('.qpurge')) {
+      var n = qaArchivedOf(QA_CUR.thread).length;
+      if (confirm('永久刪除這段對話已封存的 ' + n + ' 題和回答？刪除後無法復原。')) qaFile('purge');
+    }
     if (cites) qaShowCites(cites, QA_CITE_ROWS[cites.dataset.answer] || []);
   });
   ta.addEventListener('input', function () { qaGrow(ta); });
@@ -202,7 +213,7 @@ document.addEventListener('keydown', function (e) {
   e.preventDefault(); e.stopImmediatePropagation(); qaClose();
 }, true);
 var QA_CITE_ROWS = Object.create(null);
-function qaReply(id, a) {
+function qaReply(id, a, archived) {
   var progress = QA.progress && QA.progress[id], auto = QA.mode === 'serve', version = JSON.stringify(a);
   var active = typeof progress === 'string' || (a && QA_RETRYING.get(id) === version);
   if (active || !a) {
@@ -225,7 +236,7 @@ function qaReply(id, a) {
   var unmarked = (a.badCites || []).filter(function (b) { return !cites.some(function (c) { return c.bad && c.file + ':' + c.lines === b; }); });
   if (unmarked.length) body += '<details class="qwarn"><summary>' + unmarked.length + ' 個引用對不上程式碼</summary>' + h(unmarked.join('、')) + '</details>';
   if (meta.length) body += '<small>' + h(meta.join(' · ')) + '</small>';
-  if (failed && auto && !qaBlocked()) body += '<button type="button" class="qretry" data-id="' + h(id) + '">重試</button>';
+  if (failed && auto && !archived && !qaBlocked()) body += '<button type="button" class="qretry" data-id="' + h(id) + '">重試</button>';
   return '<div class="qm ai">' + body + '</div>';
 }
 function qaCiteDialog() {
@@ -252,11 +263,22 @@ function qaShowCites(button, items) {
 function qaRender() {
   if (!QA_CUR) return qaBadges();
   var p = qaPanel(), log = p.querySelector('.qlog'), ans = qaAnswers(), qs = qaOf(QA_CUR.thread);
-  var html = qs.length ? qs.map(function (q) {
-    return '<div class="qm me">' + h(q.question).replace(/\n/g, '<br>') + '</div>'
-      + qaReply(q.id, ans[q.id]);
-  }).join('') : '<p class="qempty">還沒有問題。問完會留在這裡，之後再打開這個「問答」可以接著問。</p>';
-  if (log.dataset.h !== html) { var end = log.scrollTop + log.clientHeight >= log.scrollHeight - 8; log.innerHTML = html; log.dataset.h = html; if (end || !log.dataset.once) { log.scrollTop = log.scrollHeight; log.dataset.once = '1'; } }
+  var old = qaArchivedOf(QA_CUR.thread), filing = QA_FILING.has(QA_CUR.thread), off = filing ? ' disabled' : '';
+  function turn(q, archived) {
+    return '<div class="qm me">' + h(q.question).replace(/\n/g, '<br>') + '</div>' + qaReply(q.id, ans[q.id], archived);
+  }
+  var html = old.length ? '<details class="qold"><summary>已封存（' + old.length + ' 題）</summary><div class="qold-actions"><button type="button" class="qrestore"' + off + '>還原</button><button type="button" class="qpurge"' + off + '>永久刪除</button></div><div class="qold-list">'
+    + old.map(function (q) { return turn(q, true); }).join('') + '</div></details>' : '';
+  html += qs.length ? qs.map(function (q) { return turn(q, false); }).join('')
+    : '<p class="qempty">' + (old.length ? '這段對話已封存，接著問會從頭開始。要看舊的內容，請展開上面的「已封存」。' : '還沒有問題。問完會留在這裡，之後再打開這個「問答」可以接著問。') + '</p>';
+  if (log.dataset.h !== html) {
+    var end = log.scrollTop + log.clientHeight >= log.scrollHeight - 8; log.innerHTML = html; log.dataset.h = html;
+    var box = log.querySelector('.qold'); if (box) box.open = !!QA_CUR.oldOpen;
+    if (end || !log.dataset.once) { log.scrollTop = log.scrollHeight; log.dataset.once = '1'; }
+  }
+  p.querySelector('.qarch').disabled = filing || QA_SENDING.has(QA_CUR.thread) || !qs.length || qs.some(function (q) {
+    return !ans[q.id] || QA_RETRYING.has(q.id) || typeof (QA.progress && QA.progress[q.id]) === 'string';
+  });
   var sending = QA_SENDING.has(QA_CUR.thread), send = p.querySelector('.qsend');
   send.disabled = sending || qaBlocked();
   send.textContent = sending ? '送出中' : QA_CUR.sendFailed ? '重送' : '送出';
@@ -302,6 +324,20 @@ async function qaRetry(id) {
     await qaRefresh();
   } catch (_) { c.retryError = '重試未送出，請再試一次。'; }
   finally { QA_RETRYING.delete(id); qaRender(); }
+}
+// name: archive, unarchive or purge, for the whole conversation of the open window. The draft stays in the textarea.
+async function qaFile(name) {
+  var c = QA_CUR;
+  if (!qaOn() || !c || QA_FILING.has(c.thread)) return;
+  QA_FILING.add(c.thread); c.retryError = ''; qaRender();
+  try {
+    await qaPost(QA_BASE + 'api/' + name, { thread: c.thread });
+    await qaRefresh();
+  } catch (_) { c.retryError = { archive: '封存', unarchive: '還原', purge: '永久刪除' }[name] + '失敗，請再試一次。'; }
+  finally {
+    QA_FILING.delete(c.thread); qaRender();
+    if (QA_CUR === c) qaPanel().querySelector('textarea').focus();
+  }
 }
 // 問答 is on by default when served; the status pill is also the on/off switch (dg.qa, shared by every report).
 // Off hides every 問答 button and the window; questions already asked stay in qa/ and come back when switched on.

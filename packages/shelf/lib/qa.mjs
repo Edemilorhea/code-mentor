@@ -6,6 +6,7 @@ const dirOf = (work) => path.join(work, 'qa');
 const Q = (work) => path.join(dirOf(work), 'questions.jsonl');
 const A = (work) => path.join(dirOf(work), 'answers.jsonl');
 const L = (work) => path.join(dirOf(work), 'listener.json');
+const R = (work) => path.join(dirOf(work), 'archived.json');
 
 export const qaDir = dirOf;
 
@@ -21,6 +22,18 @@ export function writeJson(file, value) {
     fs.writeFileSync(tmp, JSON.stringify(value));
     fs.renameSync(tmp, file);
   } finally { fs.rmSync(tmp, { force: true }); }
+}
+
+// ids of archived questions. A broken file throws: ignoring it would give archived content back to the AI.
+function archivedIds(work) {
+  try {
+    const ids = JSON.parse(fs.readFileSync(R(work), 'utf8'));
+    if (!Array.isArray(ids)) throw new Error('內容不是陣列');
+    return new Set(ids);
+  } catch (e) {
+    if (e.code === 'ENOENT') return new Set();
+    throw new Error(`無法讀取封存紀錄 ${R(work)}：${e.message}`);
+  }
 }
 
 // After `qa wait` hands questions over, the AI is answering and not waiting; still count it as listening for this long.
@@ -68,10 +81,69 @@ export function listening(work) { const l = owner(work); return !!l && !l.error;
 export function state(work) {
   const l = owner(work), latest = new Map();
   for (const a of readJsonl(A(work))) latest.set(a.id, { status: 'ok', cli: '', ms: 0, badCites: [], ...a });
-  return { questions: readJsonl(Q(work)), answers: [...latest.values()], listening: !!l && !l.error,
+  const archived = archivedIds(work);
+  return { questions: readJsonl(Q(work)).map((q) => (archived.has(q.id) ? { ...q, archived: true } : q)), answers: [...latest.values()], listening: !!l && !l.error,
     mode: l?.mode === 'serve' ? 'serve' : 'manual', error: l?.error || '', progress: {} };
 }
 export function pending(s) { const done = new Set(s.answers.map((a) => a.id)); return s.questions.filter((q) => !done.has(q.id)); }
+
+const fail = (status, message) => Object.assign(new Error(message), { status });
+function threadState(work, thread) {
+  if (typeof thread !== 'string' || !thread) throw fail(400, '請提供對話 thread');
+  const s = state(work);
+  return { s, qs: s.questions.filter((q) => q.thread === thread) };
+}
+function saveArchived(work, ids) { writeJson(R(work), [...ids]); }
+
+export function archive(work, thread) {
+  const { s, qs } = threadState(work, thread);
+  const active = qs.filter((q) => !q.archived);
+  const waiting = new Set(pending(s).map((q) => q.id));
+  if (active.some((q) => waiting.has(q.id))) throw fail(409, '還有問題沒回答完，暫時不能封存');
+  if (!active.length) throw fail(404, '沒有可封存的問題');
+  saveArchived(work, new Set([...archivedIds(work), ...active.map((q) => q.id)]));
+  return { count: active.length };
+}
+
+function archivedOf(work, thread) {
+  const ids = threadState(work, thread).qs.filter((q) => q.archived).map((q) => q.id);
+  if (!ids.length) throw fail(404, '沒有已封存的問題');
+  return new Set(ids);
+}
+function forget(work, ids) {
+  const left = archivedIds(work);
+  for (const id of ids) left.delete(id);
+  saveArchived(work, left);
+}
+
+export function unarchive(work, thread) {
+  const ids = archivedOf(work, thread);
+  forget(work, ids);
+  return { count: ids.size };
+}
+
+// latin1 maps every byte to one character, so the lines that stay are written back exactly as they were
+function dropLines(file, ids) {
+  let text;
+  try { text = fs.readFileSync(file, 'latin1'); } catch (e) { if (e.code === 'ENOENT') return; throw e; }
+  const kept = text.split('\n').filter((line) => {
+    try { return !ids.has(JSON.parse(Buffer.from(line, 'latin1').toString('utf8'))?.id); } catch { return true; }
+  });
+  const tmp = `${file}.${process.pid}.tmp`;
+  try {
+    fs.writeFileSync(tmp, kept.join('\n'), 'latin1');
+    fs.renameSync(tmp, file);
+  } finally { fs.rmSync(tmp, { force: true }); }
+}
+
+export function purge(work, thread) {
+  const ids = archivedOf(work, thread);
+  // questions first: an answer left without its question is harmless, a question without its answer is asked again
+  dropLines(Q(work), ids);
+  dropLines(A(work), ids);
+  forget(work, ids);
+  return { count: ids.size };
+}
 
 const cut = (v, n) => String(v ?? '').slice(0, n);
 const pos = (v) => (Number.isInteger(v) && v > 0 ? v : null);
@@ -110,7 +182,7 @@ function show(work, qs, s) {
   const ans = Object.fromEntries(s.answers.map((a) => [a.id, a]));
   const where = (q) => `${q.path || ''}${q.line ? `　${q.side === 'old' ? '舊' : '新'} L${q.line}${q.to && q.to > q.line ? '–L' + q.to : ''}` : ''}`;
   return [`報告 ${work} 有 ${qs.length} 個新問題：`, ...qs.map((q) => {
-    const before = q.thread ? s.questions.filter((x) => x.thread === q.thread && x.at < q.at) : [];
+    const before = q.thread ? s.questions.filter((x) => x.thread === q.thread && x.at < q.at && !x.archived) : [];
     return [
       `\n[${q.id}]${q.station ? '　站 ' + q.station : ''}　${where(q)}${q.path || q.line ? '' : '（整站的問題）'}`,
       q.lineText ? `  程式：${q.lineText.trim()}` : '',

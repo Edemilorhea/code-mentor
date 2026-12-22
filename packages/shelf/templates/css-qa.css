@@ -26,6 +26,18 @@
 .qchat .qt span{display:block;color:var(--muted);font-size:calc(12px*var(--ui));overflow-wrap:anywhere}
 .qchat .qclose,.qchat .qsize{appearance:none;flex:none;display:inline-flex;align-items:center;justify-content:center;border:0;background:none;color:var(--muted);font-size:16px;width:28px;height:28px;border-radius:6px;cursor:pointer}
 .qchat .qclose:hover,.qchat .qsize:hover{background:var(--sunken);color:var(--fg)}
+.qchat .qarch{appearance:none;flex:none;border:0;background:none;color:var(--muted);font:500 calc(12.5px*var(--ui))/1 var(--font-sans);height:28px;padding:0 8px;border-radius:6px;cursor:pointer;white-space:nowrap}
+.qchat .qarch:hover:enabled{background:var(--sunken);color:var(--fg)}
+.qchat .qarch:disabled{opacity:.45;cursor:default}
+.qchat header button:focus-visible,.qchat .qold summary:focus-visible,.qchat .qold-actions button:focus-visible{outline:2px solid color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:1px}
+/* archived questions, folded at the top of the log */
+.qchat .qold{flex:none;border-bottom:1px solid var(--line);padding-bottom:10px;color:var(--muted)}
+.qchat .qold summary{cursor:pointer;font-size:calc(12.5px*var(--ui))}
+.qchat .qold-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.qchat .qold-actions button{appearance:none;padding:3px 10px;border-radius:6px;border:1px solid var(--line-strong);background:var(--surface);color:var(--fg);font:inherit;cursor:pointer}
+.qchat .qold-actions button:hover:enabled{border-color:var(--accent-fill)}
+.qchat .qold-actions button:disabled{opacity:.5;cursor:default}
+.qchat .qold-list{display:flex;flex-direction:column;gap:14px;margin-top:14px}
 .qchat .qlog{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:16px var(--qpad);display:flex;flex-direction:column;gap:14px}
 .qchat.full .qlog{padding-block:28px;gap:22px}
 /* your question keeps a quiet bubble on the right; the answer has no bubble and reads like an article at full width */

@@ -161,10 +161,18 @@ function invoke([bin, ...prefix], args, cwd, input, signal, onLine) {
   });
 }
 
+const SESSION_ID = /^[a-zA-Z0-9][\w-]{0,127}$/;
+
+export async function deleteSession(sessionId, cwd) {
+  if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) throw new Error('工作階段 ID 格式不正確。');
+  const { command } = resolveCommand('opencode');
+  await invoke(command, ['session', 'delete', sessionId], cwd, '', AbortSignal.timeout(30000));
+}
+
 export async function runAnswer({ cli: requested, cwd, prompt, sessionId, onProgress, signal }) {
   const { cli, command } = resolveCommand(requested);
   if (typeof prompt !== 'string' || !prompt.trim()) throw new Error('請輸入問題。');
-  if (sessionId != null && (typeof sessionId !== 'string' || !/^[a-zA-Z0-9][\w-]{0,127}$/.test(sessionId))) {
+  if (sessionId != null && (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId))) {
     throw new Error('工作階段 ID 格式不正確。');
   }
   const adapter = ADAPTERS[cli];

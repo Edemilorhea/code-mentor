@@ -123,6 +123,45 @@ if (process.platform === 'win32') assert.equal(reportId(rep.toUpperCase()), repo
   lib.close();
 }
 
+// ---- archive, restore and permanent delete of one conversation; no CLI is ever called ----
+{
+  const qa = await import('./qa.mjs');
+  const { pack } = await import('./answer.mjs');
+  const { answerQueue } = await import('./answer-queue.mjs');
+  const proj = path.join(tmp, 'proj'), file = (name) => path.join(rep, 'qa', name);
+  const first = qa.ask(rep, { thread: 't1', question: '舊問題' }), other = qa.ask(rep, { thread: 't2', question: '別的對話' });
+  qa.recordAnswer(rep, first.id, '舊回答'); qa.recordAnswer(rep, other.id, '別的回答');
+  fs.appendFileSync(file('questions.jsonl'), 'not json\n');
+  const next = () => ({ ...first, id: 'qnext', at: new Date(Date.now() + 1000).toISOString(), question: '新問題' });
+  const packed = () => { const s = qa.state(rep); s.questions.push(next()); return pack(rep, next(), proj, s); };
+  assert.match(packed(), /舊問題/, 'history carries the earlier question');
+  // every question is answered, so the queue starts nothing
+  fs.writeFileSync(file('sessions.json'), JSON.stringify({ t1: { cli: 'claude', sessionId: 'a' }, t2: { cli: 'claude', sessionId: 'b' } }));
+  const queue = answerQueue(rep, proj, 'auto', () => {});
+  assert.equal(queue.archive('t1').count, 1);
+  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(file('sessions.json'), 'utf8'))), ['t2'], 'archive forgets the thread session');
+  assert.doesNotMatch(packed(), /舊問題/, 'archived questions are not given to the AI');
+  assert.throws(() => queue.archive('t1'), { status: 404 });
+  queue.stop();
+  qa.unarchive(rep, 't1');
+  assert.match(packed(), /舊問題/, 'restored history is used again');
+  assert.throws(() => qa.purge(rep, 't1'), { status: 404 }, 'only archived questions can be deleted');
+  qa.archive(rep, 't1');
+  const open = qa.ask(rep, { thread: 't1', question: '還沒回答' });
+  assert.throws(() => qa.archive(rep, 't1'), { status: 409 }, 'an unanswered question blocks archiving');
+  const lines = (name) => fs.readFileSync(file(name), 'utf8').split('\n');
+  const keep = (name) => lines(name).filter((l) => !l.includes(first.id));
+  const questions = keep('questions.jsonl'), answers = keep('answers.jsonl');
+  qa.purge(rep, 't1');
+  assert.deepEqual(lines('questions.jsonl'), questions, 'other question lines stay as they were, unparseable ones too');
+  assert.deepEqual(lines('answers.jsonl'), answers);
+  assert.deepEqual(qa.state(rep).questions.map((q) => q.id), [other.id, open.id]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file('archived.json'), 'utf8')), []);
+  fs.writeFileSync(file('archived.json'), '{');
+  assert.throws(() => qa.state(rep), /無法讀取封存紀錄/, 'a broken archive list is not ignored');
+  fs.rmSync(path.join(rep, 'qa'), { recursive: true });
+}
+
 // only one server: a second `serve` refuses while the first holds the lock
 const bin = fileURLToPath(new URL('../bin/shelf.mjs', import.meta.url));
 const run = (args) => new Promise((resolve) => {
@@ -145,6 +184,8 @@ try {
   assert.equal(bad.status, 400, 'a folder that is not a report is refused');
   assert.equal((await fetch(`http://127.0.0.1:${port}/r/0000000000/`)).status, 404, 'an unknown report id is 404');
   assert.equal((await fetch(`http://127.0.0.1:${port}${opened.url}qa/questions.jsonl`)).status, 404, 'qa/ history is never served as a file');
+  const none = await fetch(`http://127.0.0.1:${port}${opened.url}api/archive`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ thread: 'none' }) });
+  assert.equal(none.status, 404, 'nothing to archive is 404');
   const stop = await run(['stop']);
   assert.match(stop.out, /已停止服務/, 'stop ends the server');
   assert.ok(!fs.existsSync(STATE), 'and removes shelf.json');

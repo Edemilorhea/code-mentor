@@ -39,7 +39,7 @@ function history(q, state) {
   const before = [];
   for (const x of state.questions) {
     if (x.id === q.id) break;
-    if (x.thread !== q.thread || x.at > q.at) continue;
+    if (x.archived || x.thread !== q.thread || x.at > q.at) continue;
     const a = answers.get(x.id);
     if (!a?.answer || a.at > q.at || a.error || (a.status && a.status !== 'ok')) continue;
     before.push({ 問: clip(x.question, 200), 答: clip(a.answer, 350) });
