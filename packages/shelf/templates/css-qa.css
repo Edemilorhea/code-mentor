@@ -41,12 +41,27 @@
 .qmd h3{font-size:1.2em}.qmd h4{font-size:1.08em}.qmd h5{font-size:1em}
 .qmd ul,.qmd ol{padding-left:1.5em}.qmd li+li,.qmd li>ul,.qmd li>ol{margin-top:.4em}
 .qmd code{background:var(--sunken);border:1px solid var(--line);border-radius:5px;padding:.08em .35em}
-/* 檔名:行號 cites: a small chip with the base file name and lines; the full path shows on hover (qaTip) */
-.qref{display:inline-block;margin:0 2px;padding:0 .4em;border-radius:5px;font:500 .8em/1.6 var(--font-mono);vertical-align:.08em;white-space:nowrap;color:var(--faint);background:var(--sunken);border:1px solid var(--line);cursor:help}
-.qref:hover,.qref:focus-visible{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,transparent);outline:none}
-.qref.bad{color:var(--decide);background:var(--decide-soft);border-color:color-mix(in srgb,var(--decide) 45%,transparent)}
+/* Small superscript citation numbers; the answer button opens the matching explanations. */
+.qanswer{position:relative}
+.qanswer>.qcites-open{position:sticky;float:right;top:8px;z-index:1;display:inline-flex;align-items:center;justify-content:center;appearance:none;width:28px;height:28px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--muted);cursor:pointer}
+.qanswer>.qcites-open:hover,.qanswer>.qcites-open:focus-visible{color:var(--accent);border-color:var(--accent);outline:2px solid color-mix(in srgb,var(--accent) 40%,transparent);outline-offset:1px}
+.qref{display:inline-block;vertical-align:super;font:600 .72em/1 var(--font-mono);margin:0 .12em}
+.qref button{appearance:none;border:0;border-radius:3px;background:transparent;color:var(--accent);font:inherit;padding:0 1px;cursor:help}
+.qref button:hover,.qref button:focus-visible{outline:2px solid color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:1px}
+.qref.bad button{color:var(--decide)}
 .qtip{position:fixed;z-index:80;max-width:min(560px,calc(100vw - 16px));padding:6px 10px;border-radius:8px;background:var(--fg);color:var(--bg);font:500 calc(12px*var(--ui))/1.55 var(--font-mono);white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.3)}
 .qtip[hidden]{display:none}
+.qcites{width:min(720px,calc(100vw - 32px));max-height:min(80vh,calc(100dvh - 32px));padding:0;border:1px solid var(--line-strong);border-radius:14px;background:var(--surface);color:var(--fg);box-shadow:0 16px 48px rgba(0,0,0,.5);font:400 calc(14px*var(--ui))/1.6 var(--font-sans)}
+.qcites::backdrop{background:rgba(0,0,0,.62)}
+.qcites header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--surface)}
+.qcites header button{appearance:none;border:0;border-radius:6px;background:none;color:var(--muted);font-size:18px;width:32px;height:32px;cursor:pointer}
+.qcite-list{padding:8px 18px 18px;overflow-wrap:anywhere}
+.qcite-item{padding:12px 0;border-bottom:1px solid var(--line)}
+.qcite-item h3{display:flex;gap:10px;align-items:baseline;margin:0 0 8px;font-size:1em}
+.qcite-item h3 code{color:var(--accent);font:500 .9em/1.5 var(--font-mono)}
+.qcite-item.bad h3 code{color:var(--decide)}
+.qcite-explanation+.qcite-explanation{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
+@media(max-width:560px){.qcites{width:calc(100vw - 20px);max-height:calc(100dvh - 20px);border-radius:10px}.qcite-list{padding-inline:12px}.qanswer>.qcites-open{padding:5px 7px}}
 .qmd .qcode{border:1px solid var(--line);border-radius:10px;background:var(--code-bg);overflow:hidden}
 .qmd .ql{padding:7px 14px 0;color:var(--faint);font:400 calc(12px*var(--ui))/1.4 var(--font-sans)}
 .qmd pre{margin:0;padding:10px 14px 12px;overflow-x:auto;font:400 calc(13px*var(--ui))/1.6 var(--font-mono)}

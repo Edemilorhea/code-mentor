@@ -47,23 +47,58 @@ var QA_LANG = { typescript: 'js', javascript: 'js', csharp: 'cs', 'c#': 'cs', py
 var QA_LI = /^(\s*)(?:[-*+]|(\d+)[.)])\s+(.*)$/, QA_BLOCK = /^\s*(?:```|#{1,6}\s|>|\||[-*+]\s|\d+[.)]\s|(?:-{3,}|\*{3,})\s*$)/;
 // `檔名:行號` cites become a small chip with the base file name and lines; the full path shows on hover/focus (qaTip).
 // QA_BAD holds cites the server could not find in the code: their chip is drawn as a warning.
-var QA_BAD = [];
+var QA_BAD = [], QA_CITES = null;
 var QA_CITE = /<code>([^<]*\.\w+):(\d+(?:-\d+)?(?:[,、]\s*\d+(?:-\d+)?)*)<\/code>/g;
 function qaInl(s) { return inl(s).replace(QA_CITE, qaRef); }
-function qaRef(m, file, lines) {
-  var raw = file + ':' + lines, bad = QA_BAD.indexOf(raw) >= 0;
-  return '<span class="qref' + (bad ? ' bad' : '') + '" tabindex="0" role="note" data-tip="' + h(file + '  ' + lines) + (bad ? '\n（對不上程式碼，請自行確認）' : '')
-    + '" aria-label="出處：' + h(raw) + '">' + file.split(/[\\/]/).pop() + ':' + lines + '</span>';
+function qaCollectCites(root) {
+  var selector = 'p,li,th,td,h3,h4,h5,blockquote';
+  Array.prototype.forEach.call(root.querySelectorAll(selector), function (block) {
+    var refs = Array.prototype.filter.call(block.querySelectorAll('sup.qref'), function (ref) { return ref.closest(selector) === block; });
+    if (!refs.length) return;
+    refs.forEach(function (ref) {
+      var prev = ref.previousSibling, next = ref.nextSibling;
+      if (prev && prev.nodeType === 3 && next && next.nodeType === 3) {
+        prev.nodeValue = prev.nodeValue.replace(/[（(]\s*$/, '');
+        next.nodeValue = next.nodeValue.replace(/^\s*[）)]/, '');
+      } else if (prev && prev.nodeType === 3) prev.nodeValue = prev.nodeValue.replace(/[（(]\s*$/, '');
+      else if (next && next.nodeType === 3) next.nodeValue = next.nodeValue.replace(/^\s*[）)]/, '');
+    });
+    var text = block.cloneNode(true);
+    Array.prototype.forEach.call(text.querySelectorAll('ul,ol,sup.qref'), function (node) { node.remove(); });
+    var explanation = text.textContent.replace(/\s+/g, ' ').trim();
+    refs.forEach(function (ref) {
+      var item = QA_CITES.byKey[ref.dataset.cite];
+      if (explanation && item && item.explanations.indexOf(explanation) < 0) item.explanations.push(explanation);
+      ref.remove();
+      var nested = block.matches('li') ? block.querySelector('ul,ol') : null;
+      block.insertBefore(ref, nested || null);
+      block.insertBefore(document.createTextNode(' '), ref);
+    });
+  });
 }
-// one tooltip for every cite icon, fixed to the window: the chat log scrolls and would clip a tooltip inside it
+function qaRef(m, file, lines) {
+  var raw = file + ':' + lines, key = file.replace(/\\/g, '/') + ':' + lines, bad = false;
+  if (!QA_CITES) return m;
+  var item = QA_CITES.byKey[key];
+  if (!item) { item = QA_CITES.byKey[key] = { key: key, file: file, lines: lines, bad: QA_BAD.indexOf(raw) >= 0, explanations: [] }; QA_CITES.items.push(item); }
+  item.bad = item.bad || QA_BAD.indexOf(raw) >= 0;
+  item.n = QA_CITES.items.indexOf(item) + 1;
+  return '<sup class="qref' + (item.bad ? ' bad' : '') + '" data-cite="' + h(key) + '"><button type="button" aria-label="引用 ' + h(raw) + '" data-tip="' + h(file + ':' + lines + (item.bad ? '\n（對不上程式碼，請自行確認）' : '')) + '">' + item.n + '</button></sup>';
+}
 function qaTip(e) {
-  var t = document.getElementById('qtip'), ref = e.target.closest && e.target.closest('.qref');
-  if (!ref) { if (t && (e.type === 'mouseout' || e.type === 'focusout')) t.hidden = true; return; }
-  if (!t) { document.body.insertAdjacentHTML('beforeend', '<div class="qtip" id="qtip" role="tooltip" hidden></div>'); t = document.getElementById('qtip'); }
-  t.textContent = ref.dataset.tip; t.hidden = false;
-  var r = ref.getBoundingClientRect(), w = t.offsetWidth, ht = t.offsetHeight;
-  t.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8)) + 'px';
-  t.style.top = (r.top - ht - 8 < 8 ? r.bottom + 8 : r.top - ht - 8) + 'px';
+  var ref = e.target.closest && e.target.closest('.qref button'), tip = document.getElementById('qtip');
+  if (e.type === 'mouseout' || e.type === 'focusout') {
+    var next = e.relatedTarget;
+    if (ref && next && ref.contains(next)) return;
+    if (tip && (!next || !next.closest || !next.closest('.qref button'))) tip.hidden = true;
+    return;
+  }
+  if (!ref) return;
+  if (!tip) { document.body.insertAdjacentHTML('beforeend', '<div class="qtip" id="qtip" role="tooltip" hidden></div>'); tip = document.getElementById('qtip'); }
+  tip.textContent = ref.dataset.tip; tip.hidden = false;
+  var r = ref.getBoundingClientRect(), w = tip.offsetWidth, ht = tip.offsetHeight;
+  tip.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8)) + 'px';
+  tip.style.top = (r.top - ht - 8 < 8 ? r.bottom + 8 : r.top - ht - 8) + 'px';
 }
 ['mouseover', 'mouseout', 'focusin', 'focusout'].forEach(function (k) { document.addEventListener(k, qaTip); });
 function qaList(items) {
@@ -147,8 +182,9 @@ function qaPanel() {
   p.querySelector('.qsize').addEventListener('click', function () { QA_FULL = !QA_FULL; lsSet('dg.qafull', QA_FULL ? '' : 'off'); qaSize(); ta.focus(); });
   p.querySelector('.qsend').addEventListener('click', qaSend);
   p.querySelector('.qlog').addEventListener('click', function (e) {
-    var retry = e.target.closest('.qretry');
+    var retry = e.target.closest('.qretry'), cites = e.target.closest('.qcites-open');
     if (retry && !retry.disabled) qaRetry(retry.dataset.id);
+    if (cites) qaShowCites(cites, QA_CITE_ROWS[cites.dataset.answer] || []);
   });
   ta.addEventListener('input', function () { qaGrow(ta); });
   ta.addEventListener('keydown', function (e) {
@@ -161,8 +197,11 @@ function qaPanel() {
 document.addEventListener('keydown', function (e) {
   var p = document.getElementById('qchat');
   if (e.key !== 'Escape' || e.isComposing || !p || p.hidden || !(QA_FULL || p.contains(e.target))) return;
+  var dialog = document.getElementById('qcites');
+  if (dialog && dialog.open) return;
   e.preventDefault(); e.stopImmediatePropagation(); qaClose();
 }, true);
+var QA_CITE_ROWS = Object.create(null);
 function qaReply(id, a) {
   var progress = QA.progress && QA.progress[id], auto = QA.mode === 'serve', version = JSON.stringify(a);
   var active = typeof progress === 'string' || (a && QA_RETRYING.get(id) === version);
@@ -175,13 +214,38 @@ function qaReply(id, a) {
   var failed = a.status === 'error', cli = ({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' })[a.cli] || a.cli;
   var agentName = a.agent || (a.cli === 'opencode' ? 'code-mentor-qa' : '');
   var meta = [cli, agentName, a.ms > 0 ? (a.ms / 1000).toFixed(2) + ' 秒' : ''].filter(Boolean);
-  QA_BAD = a.badCites || [];
+  QA_BAD = a.badCites || []; QA_CITES = { items: [], byKey: Object.create(null) };
   var body = failed ? '<div class="qwarn">回答失敗：' + h(a.answer) + '</div>' : qaMd(a.answer);
-  QA_BAD = [];
+  var cites = QA_CITES.items; cites.forEach(function (c, i) { c.n = i + 1; });
+  if (!failed && cites.length) { var root = document.createElement('div'); root.innerHTML = body; qaCollectCites(root); body = root.innerHTML; }
+  QA_CITES = null; QA_BAD = [];
+  QA_CITE_ROWS[id] = cites;
+  if (cites.length) body = '<div class="qanswer"><button type="button" class="qcites-open" data-answer="' + h(id) + '" title="查看回答引用" aria-label="查看回答引用"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M5 3.25h8M5 8h8M5 12.75h8"/><circle cx="2" cy="3.25" r=".6" fill="currentColor"/><circle cx="2" cy="8" r=".6" fill="currentColor"/><circle cx="2" cy="12.75" r=".6" fill="currentColor"/></svg></button>' + body + '</div>';
   if (a.badCites && a.badCites.length) body += '<div class="qwarn">引用對不上：' + h(a.badCites.join('、')) + '</div>';
   if (meta.length) body += '<small>' + h(meta.join(' · ')) + '</small>';
   if (failed && auto && !qaBlocked()) body += '<button type="button" class="qretry" data-id="' + h(id) + '">重試</button>';
   return '<div class="qm ai">' + body + '</div>';
+}
+function qaCiteDialog() {
+  var d = document.getElementById('qcites'); if (d) return d;
+  document.body.insertAdjacentHTML('beforeend', '<dialog class="qcites" id="qcites" aria-labelledby="qcites-title"><header><b id="qcites-title">回答引用</b><button type="button" class="qcite-close" aria-label="關閉引用">✕</button></header><div class="qcite-list"></div></dialog>');
+  d = document.getElementById('qcites');
+  d.querySelector('.qcite-close').addEventListener('click', function () { d.close(); });
+  d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
+  d.addEventListener('close', function () { if (d._returnFocus && d._returnFocus.isConnected) d._returnFocus.focus(); });
+  return d;
+}
+function qaShowCites(button, items) {
+  var d = qaCiteDialog(), list = d.querySelector('.qcite-list');
+  list.replaceChildren();
+  items.forEach(function (item) {
+    var section = document.createElement('section'), title = document.createElement('h3'), code = document.createElement('code'), content = document.createElement('div');
+    section.className = 'qcite-item' + (item.bad ? ' bad' : '');
+    title.textContent = item.n; code.textContent = item.file + ':' + item.lines + (item.bad ? '（對不上程式碼，請自行確認）' : ''); title.appendChild(code); section.appendChild(title);
+    item.explanations.forEach(function (explanation) { var p = document.createElement('div'); p.className = 'qcite-explanation'; p.textContent = explanation; content.appendChild(p); });
+    section.appendChild(content); list.appendChild(section);
+  });
+  d._returnFocus = button; d.showModal(); d.querySelector('.qcite-close').focus();
 }
 function qaRender() {
   if (!QA_CUR) return qaBadges();
