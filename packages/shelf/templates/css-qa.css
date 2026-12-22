@@ -34,7 +34,7 @@
 .qchat .qm.ai.wait{color:var(--muted);font-style:italic}
 .qchat .qm.ai.wait div,.qchat .qm.ai small{display:block;margin-top:10px;color:var(--faint);font:400 calc(12px*var(--ui))/1.5 var(--font-sans)}
 .qchat .qm.ai.wait div{margin-top:4px}
-.qchat .qwarn{color:var(--decide);margin-block:8px}
+.qchat .qwarn{color:var(--decide);margin-block:8px}.qchat .qwarn summary{cursor:pointer}
 /* an answer is full Markdown (qaMd in js-qa.js) */
 .qmd>*+*{margin-top:.8em}
 .qmd h3,.qmd h4,.qmd h5{font-weight:650;line-height:1.35}.qmd>*+h3,.qmd>*+h4,.qmd>*+h5{margin-top:1.5em}

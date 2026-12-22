@@ -45,8 +45,8 @@ function qaBadges() {
 // Everything goes through h() (in inl and codeHtml) before it becomes HTML.
 var QA_LANG = { typescript: 'js', javascript: 'js', csharp: 'cs', 'c#': 'cs', python: 'py', shell: 'ps', powershell: 'ps', pwsh: 'ps', golang: 'go', rust: 'rs', ruby: 'rb', 'c++': 'c' };
 var QA_LI = /^(\s*)(?:[-*+]|(\d+)[.)])\s+(.*)$/, QA_BLOCK = /^\s*(?:```|#{1,6}\s|>|\||[-*+]\s|\d+[.)]\s|(?:-{3,}|\*{3,})\s*$)/;
-// `檔名:行號` cites become a small chip with the base file name and lines; the full path shows on hover/focus (qaTip).
-// QA_BAD holds cites the server could not find in the code: their chip is drawn as a warning.
+// `檔名:行號` cites become small superscript numbers; the file and lines show on hover/focus (qaTip).
+// QA_BAD holds cites the server could not find in the code: their number is drawn as a warning.
 var QA_BAD = [], QA_CITES = null;
 var QA_CITE = /<code>([^<]*\.\w+):(\d+(?:-\d+)?(?:[,、]\s*\d+(?:-\d+)?)*)<\/code>/g;
 function qaInl(s) { return inl(s).replace(QA_CITE, qaRef); }
@@ -221,7 +221,9 @@ function qaReply(id, a) {
   QA_CITES = null; QA_BAD = [];
   QA_CITE_ROWS[id] = cites;
   if (cites.length) body = '<div class="qanswer"><button type="button" class="qcites-open" data-answer="' + h(id) + '" title="查看回答引用" aria-label="查看回答引用"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M5 3.25h8M5 8h8M5 12.75h8"/><circle cx="2" cy="3.25" r=".6" fill="currentColor"/><circle cx="2" cy="8" r=".6" fill="currentColor"/><circle cx="2" cy="12.75" r=".6" fill="currentColor"/></svg></button>' + body + '</div>';
-  if (a.badCites && a.badCites.length) body += '<div class="qwarn">引用對不上：' + h(a.badCites.join('、')) + '</div>';
+  // a bad cite with a numbered footnote is already marked there; the rest stay folded so the warning is not lost
+  var unmarked = (a.badCites || []).filter(function (b) { return !cites.some(function (c) { return c.bad && c.file + ':' + c.lines === b; }); });
+  if (unmarked.length) body += '<details class="qwarn"><summary>' + unmarked.length + ' 個引用對不上程式碼</summary>' + h(unmarked.join('、')) + '</details>';
   if (meta.length) body += '<small>' + h(meta.join(' · ')) + '</small>';
   if (failed && auto && !qaBlocked()) body += '<button type="button" class="qretry" data-id="' + h(id) + '">重試</button>';
   return '<div class="qm ai">' + body + '</div>';
