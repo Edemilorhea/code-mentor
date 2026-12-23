@@ -4,9 +4,9 @@
 
 ## 什麼時候開
 
-- 第 3.5 步照原流程開草稿 HTML，不開 `serve`。
+- 第 3.5 步照 `SKILL.md`「怎麼開報告」開草稿，不開 `serve`。
 - 製作途中，只有使用者要求「邊寫邊看」時才啟動。不要因為中途 `build` 自動開服務。
-- 第 8 步交付成品：開離線 `index.html`，不開 `serve`。
+- 第 8 步交付成品：照 `SKILL.md`「怎麼開報告」（有書架開書架，沒有才開單檔），不開 `serve`。
 
 ## 啟動
 
@@ -27,4 +27,4 @@
 
 ## 使用者想在頁面上問 AI
 
-這個套件沒有頁內問答。告訴使用者：另裝 `@edemilorhea/code-mentor-shelf`，再執行 `code-mentor-shelf open "<報告資料夾>"`。不要自己啟動它，也不要在主對話代答。
+頁內問答由書架提供。已裝書架時，照 `SKILL.md`「怎麼開報告」開的頁面就能問。沒裝時告訴使用者：另裝 `@edemilorhea/code-mentor-shelf`，再執行 `code-mentor-shelf open "<報告資料夾絕對路徑>"`。不要自己安裝，也不要在主對話代答。

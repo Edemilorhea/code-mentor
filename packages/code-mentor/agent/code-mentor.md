@@ -16,6 +16,7 @@ permission:
     "git rev-parse*": "allow"
     "git reflog*": "allow"
     "code-mentor *": "allow"
+    "code-mentor-shelf open *": "allow"
     # A piped command is checked part by part, so read-only filters must be listed too
     "Select-Object*": "allow"
     "Select-String*": "allow"
@@ -52,4 +53,4 @@ permission:
 
 ## 結束時
 
-正式 `build` 成功後，照 skill 第 8 步開啟離線 `index.html`，回報它和 `guide.md` 的路徑，不啟動服務。用一行說明哪些內容是推測、哪些沒驗證。
+正式 `build` 成功後，照 skill「怎麼開報告」開啟（有書架開書架，沒有才開單檔），回報完整連結，不用相對路徑。用一行說明哪些內容是推測、哪些沒驗證。

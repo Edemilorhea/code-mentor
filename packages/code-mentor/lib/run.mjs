@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { collect, table, loadWork, show, WORK } from './collect.mjs';
 import { check, report, rootOf } from './check.mjs';
 import { tryGit } from './git.mjs';
@@ -89,6 +90,7 @@ export function runBuild(opts, cwd) {
   const abs = w.dir.replace(/\\/g, '/'), at = abs.lastIndexOf('.code-mentor/');
   fs.writeFileSync(path.join(dir, 'index.html'), buildHtml(w.diff, w.guide, { workDir: at >= 0 ? abs.slice(at) : abs, root, draft }));
   fs.writeFileSync(path.join(dir, 'guide.md'), buildMd(w.diff, w.guide, { root, draft }));
-  out.push(path.join(dir, 'index.html'), path.join(dir, 'guide.md'));
+  // file:// links: a terminal makes them clickable, a plain path is not
+  for (const f of ['index.html', 'guide.md']) out.push(pathToFileURL(path.join(dir, f)).href);
   return { text: out.join('\n'), ok: true };
 }
